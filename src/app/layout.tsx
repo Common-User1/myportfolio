@@ -33,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     authors: [{ name: profile.name }],
     openGraph: { type: "website", siteName: profile.name, title, description, locale: "en" },
-    twitter: { card: "summary", title, description },
+    twitter: { card: "summary_large_image", title, description },
     robots: isIndexable() ? { index: true, follow: true } : { index: false, follow: false },
   };
 }
