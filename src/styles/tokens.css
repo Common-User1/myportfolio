@@ -1,0 +1,69 @@
+/* Design tokens: single source of truth for color, type, spacing, radius, shadow, motion.
+   Components use SEMANTIC tokens only. See design_guidelines.md §1. */
+:root {
+  color-scheme: light dark;
+
+  /* Primitives (components never use these directly) */
+  --white: #ffffff;
+  --stone-50: #fafaf9;  --stone-100: #f5f5f4; --stone-300: #d6d3d1;
+  --stone-400: #a8a29e; --stone-500: #78716c; --stone-600: #57534e;
+  --stone-700: #44403c; --stone-800: #292524; --stone-900: #1c1917;
+  --stone-950: #0c0a09;
+  --blue-800: #1e40af;  --blue-700: #1d4ed8;  --blue-300: #93c5fd; --blue-200: #bfdbfe;
+  --red-700: #b91c1c;   --red-300: #fca5a5;
+  --green-700: #15803d; --green-300: #86efac;
+  --amber-800: #92400e; --amber-300: #fcd34d;
+
+  /* Semantic colors: declared once, themed by color-scheme */
+  --color-bg:             light-dark(var(--stone-50),  var(--stone-950));
+  --color-surface:        light-dark(var(--white),     var(--stone-900));
+  --color-surface-sunken: light-dark(var(--stone-100), var(--stone-800));
+  --color-text:           light-dark(var(--stone-900), var(--stone-50));
+  --color-text-muted:     light-dark(var(--stone-600), var(--stone-400));
+  --color-border:         light-dark(var(--stone-300), var(--stone-700));
+  --color-border-strong:  var(--stone-500);
+  --color-accent:         light-dark(var(--blue-700),  var(--blue-300));
+  --color-accent-hover:   light-dark(var(--blue-800),  var(--blue-200));
+  --color-on-accent:      light-dark(var(--white),     var(--stone-950));
+  --color-focus:          var(--color-accent);
+  --color-danger:         light-dark(var(--red-700),   var(--red-300));
+  --color-success:        light-dark(var(--green-700), var(--green-300));
+  --color-warning:        light-dark(var(--amber-800), var(--amber-300));
+
+  /* Typography */
+  --font-sans: var(--font-inter, "Inter"), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+               Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --text-display: clamp(2.25rem, 1.6rem + 3vw, 3.5rem);
+  --text-h1: clamp(2rem, 1.5rem + 2.5vw, 3rem);
+  --text-h2: clamp(1.5rem, 1.25rem + 1.2vw, 2rem);
+  --text-h3: 1.25rem;
+  --text-body: 1rem;
+  --text-lead: 1.125rem;
+  --text-sm: 0.875rem;
+  --text-xs: 0.8125rem;
+  --measure: 70ch;
+
+  /* Spacing */
+  --space-1: .25rem; --space-2: .5rem;  --space-3: .75rem; --space-4: 1rem;
+  --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem;  --space-10: 2.5rem;
+  --space-12: 3rem;  --space-16: 4rem;  --space-20: 5rem;  --space-24: 6rem;
+  --gutter: 1rem;
+  --space-section: clamp(3rem, 2rem + 5vw, 6rem);
+  --target-min: 2.75rem;
+  --target-gap: .5rem;
+
+  /* Radius, shadow, motion, layers */
+  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 12px; --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px rgb(28 25 23 / .06);
+  --shadow-md: 0 4px 12px rgb(28 25 23 / .08);
+  --duration-fast: 150ms; --duration-base: 200ms; --duration-slow: 300ms;
+  --ease-standard: cubic-bezier(.2, 0, 0, 1);
+  --z-header: 20; --z-nav-panel: 30; --z-skip-link: 100;
+
+  --header-h: 3.5rem;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"]  { color-scheme: dark; }
+@media (min-width: 768px)  { :root { --gutter: 1.5rem; --header-h: 4rem; } }
+@media (min-width: 1024px) { :root { --gutter: 2rem; } }

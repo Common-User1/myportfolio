@@ -1,0 +1,45 @@
+---
+title: Grade Checker
+summary: A web application that helps high school and college students calculate, monitor, and organize their academic grades.
+role: Student Developer
+period:
+  start: 2026-10-30
+stack: [HTML, CSS, JavaScript]
+status: published
+featured: true
+order: 1
+links:
+  repo: https://github.com/Common-User1/Grade-checker
+  demo: https://common-user1.github.io/Grade-checker/
+cover:
+  src: /projects/grade-checker/cover.png
+  alt: "Grade Checker's College page: a student name field, a subjects table with units and grades, and check, save, and clear buttons."
+  width: 765
+  height: 430
+publishedAt: 2026-11-29
+---
+
+## Problem
+
+High school and college students follow different grading systems, which can make calculating and tracking academic performance confusing and time-consuming. High school students need to calculate quarterly grades, final subject grades, and general averages, while college students need to account for subject units, midterm grades, final term grades, and General Weighted Average (GWA).
+
+I developed Grade Checker to simplify these calculations by providing students with an accessible tool where they can enter their grades, organize their academic records, and view their results more conveniently.
+
+## Approach
+
+I built Grade Checker using plain HTML, CSS, and JavaScript, without requiring a framework or build process. Users can simply open the application in a web browser and access its features.
+
+The dashboard allows users to select their educational level, enter student information, and manage subject grades. Each educational level has its own grading rules and dedicated page:
+
+- **High School:** Supports quarterly grades from Q1 to Q4, final subject grades, general averages, and remarks based on academic performance and honors eligibility. Records can also be filtered by grade level, passing status, and honors.
+- **College:** Supports subject units, midterm grades, and final term grades. It calculates midterm, final term, and overall GWA using the 1.0 to 5.0 grading scale. Records can be sorted by student name, grades, overall results, and remarks.
+
+Both pages allow users to add or remove subjects, search for students by name, view saved student summaries, and edit or delete existing records.
+
+The application's grade calculations are handled by `grade.js`, while `theme.js` manages the dark mode functionality across the pages.
+
+## Outcome
+
+Grade Checker is deployed and accessible through its live demo on both desktop and mobile devices. It uses browser storage to retain saved student records after refreshing the page and remembers the user's dark mode preference.
+
+The project demonstrates my ability to build a functional web application using HTML, CSS, and JavaScript while applying programming logic, data management, and user interface development.

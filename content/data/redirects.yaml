@@ -1,0 +1,4 @@
+# When you rename a published project's file, add the old path here so shared links keep working.
+# - from: /projects/old-slug
+#   to: /projects/new-slug
+[]
