@@ -76,7 +76,7 @@
   .panel-link[aria-current="page"] { border-bottom-width: 0; text-decoration: underline; text-underline-offset: 4px; }
   @media (min-width: 768px) {
     .nav { display: flex; }
-    .menu-button, .mobile-panel { display: none; }
+    .btn.menu-button, .mobile-panel { display: none; }
   }
 
   /* Buttons */
