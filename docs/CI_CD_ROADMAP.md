@@ -1,9 +1,33 @@
 # CI_CD_ROADMAP.md
 
 **Project:** Personal Portfolio (internship and job applications)
-**Status:** Draft v1.0, 28 Nov 2026
-**Companion documents:** *Requirements & Architecture*, `TECHNICAL_PLAN.md`, `SYSTEM_DESIGN.md`, `SCREEN_FLOWS.md`, `design_guidelines.md`, `API.md`
+**Status:** v1.1, reviewed 1 Dec 2026. **The site is deployed on Vercel (Target A).** The VPS and container sections (§2, §3, §5) are a **deferred reference design**, not a description of what runs today. The Twelve-Factor checklist (§1) and the CI requirements (§4) apply now; §4 says which jobs exist.
+**Companion documents:** [`REQUIREMENTS.md`](REQUIREMENTS.md), `TECHNICAL_PLAN.md`, `SYSTEM_DESIGN.md`, `SCREEN_FLOWS.md`, `design_guidelines.md`, `API.md`
 **Scope:** how the code becomes a running, secure, observable site: Twelve-Factor compliance, containers, environments, the GitHub Actions pipeline, and the VPS deployment choreography including zero-downtime swaps and migrations.
+
+---
+
+## Current state (1 Dec 2026)
+
+| Area | Today |
+|---|---|
+| Hosting | Vercel Hobby plan at `https://michaeljohnfelices.vercel.app`; every push to `main` deploys to production; every pull request gets a preview |
+| CI | `.github/workflows/ci.yml` with two jobs: `verify` (validate content, lint, type check, tests, build) and `security` (`npm audit` for high severity in production dependencies) |
+| Updates | Dependabot weekly for npm and GitHub Actions; TypeScript and `@types/node` major versions are ignored on purpose |
+| Environments | Production (`APP_ENV=production`) and Preview (`APP_ENV=staging`, test bot-check keys, `noindex`) |
+| Secrets | In Vercel's environment settings only; never in Git |
+| Not built | Dockerfile and compose, registry, VPS scripts, E2E and Lighthouse and header checks in CI, scheduled jobs, uptime monitoring |
+
+**Phase status:**
+
+| Phase | Status |
+|---|---|
+| P0 Repository hygiene | Partly done: Dependabot and CI exist; branch protection, push protection, and SHA-pinned actions are not confirmed |
+| P1 CI quality gates | Partly done: `verify` and `security` exist; E2E, Lighthouse, header, contrast, and API-docs checks do not |
+| P2 Containerization | Not built |
+| P3 to P5 Registry, staging host, gated production | Deferred; Vercel provides hosting, previews, and TLS instead |
+| P6 Hardening and operations | Not built |
+| P7 Migration pipeline | Deferred with the database |
 
 ---
 
@@ -45,7 +69,7 @@ Where this document differs, **this document wins**; update the earlier one.
 | # | Factor | Status | How this project meets it | Verified by |
 |---|---|---|---|---|
 | I | **Codebase:** one codebase, many deploys | Compliant | One Git repository; staging and production are deploys of the same code | Branch protection; both images carry the same commit SHA in an OCI label |
-| II | **Dependencies:** explicitly declared and isolated | Compliant | `package.json` plus a committed `pnpm-lock.yaml`; `--frozen-lockfile` everywhere; pinned Node via `.nvmrc` and the image tag; no reliance on host tools | CI install step fails on lockfile drift |
+| II | **Dependencies:** explicitly declared and isolated | Compliant | `package.json` plus a committed `package-lock.json`; `npm ci` everywhere; pinned Node via `.nvmrc` and the image tag; no reliance on host tools | CI install step fails on lockfile drift |
 | III | **Config:** stored in the environment | Compliant | All environment-specific values come from environment variables validated at startup (`API.md` §1); nothing environment-specific in Git or the image except the public build arguments | Startup validation; secret scan of repo and client bundle |
 | IV | **Backing services:** attached resources | Compliant | Resend, the bot-check provider, and (Phase 7) PostgreSQL are reached through ports and URLs from config; swapping one is a configuration and adapter change | Adapter contract tests |
 | V | **Build, release, run:** strict separation | Qualified | Build (CI creates an image), release (image digest plus that environment's config), run (container). **Qualification:** public variables are baked in, so there is one image per environment from the same commit (C3) | Image labels record commit SHA; deploy references an immutable **digest**, never a mutable tag |
@@ -74,24 +98,19 @@ Small, reproducible, non-root image; no secrets inside; the same Dockerfile serv
 # Pin the base image by digest in practice (see maintenance rule M-C3).
 ARG NODE_VERSION=<match .nvmrc>
 FROM node:${NODE_VERSION}-alpine AS base
-ENV NEXT_TELEMETRY_DISABLED=1 PNPM_HOME=/pnpm
-ENV PATH=$PNPM_HOME:$PATH
-# The pnpm version comes from the "packageManager" field in package.json.
-RUN corepack enable
+ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 
 # ---- deps: install with the lockfile only (maximizes layer cache) ----
 FROM base AS deps
-COPY package.json pnpm-lock.yaml ./
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm config set store-dir /pnpm/store && \
-    pnpm install --frozen-lockfile
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
 
 # ---- dev: used only by local Compose (hot reload) ----
 FROM base AS dev
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-CMD ["pnpm", "dev", "--hostname", "0.0.0.0"]
+CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
 
 # ---- build: validate content, then compile ----
 FROM base AS build
@@ -108,7 +127,7 @@ ENV SITE_URL=$SITE_URL \
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # next.config.ts sets output: "standalone"
-RUN pnpm validate:content && pnpm build
+RUN npm run validate:content && npm run build
 
 # ---- migrate: Phase 7 only; carries migrations and the runner, nothing else ----
 FROM base AS migrate
@@ -145,7 +164,7 @@ CMD ["node", "server.js"]
 | Decision | Reason |
 |---|---|
 | Multi-stage with a minimal `runner` | Build tools, dev dependencies, tests, and source never ship; smaller attack surface |
-| `--frozen-lockfile` and a lockfile-only `deps` stage | Reproducible installs; dependency layer is cached until the lockfile changes |
+| `npm ci` and a lockfile-only `deps` stage | Reproducible installs; dependency layer is cached until the lockfile changes |
 | Build arguments only for non-secret public values | Secrets in build arguments persist in image history; runtime secrets arrive only through the environment (Factor III) |
 | `USER node` | Never run as root |
 | `HEALTHCHECK` with `node -e fetch(...)` | Alpine images have no `curl`; avoids installing extra tooling |
@@ -339,11 +358,13 @@ Compose files, proxy configuration, and scripts live in `deploy/` in the reposit
 
 ### 4.3 `ci.yml`: required jobs and gates
 
+**Status:** only `verify` (without coverage thresholds) and `security` exist in the shipped `ci.yml`. The other jobs in this table are planned.
+
 All jobs set `timeout-minutes`, use `concurrency` to cancel superseded runs on pull requests, and run on pinned runner images.
 
 | Job | Steps | Fails the build when |
 |---|---|---|
-| `verify` | Checkout; set up Node from `.nvmrc` with package-manager caching; install with frozen lockfile; **content validation**; lint; type check; layer-boundary check (dependency-cruiser); duplication check; unit, component, and integration tests with coverage | Any step fails; coverage below thresholds on `domain` and `application` (target 90%) |
+| `verify` | Checkout; set up Node from `.nvmrc` with package-manager caching; `npm ci`; **content validation**; lint (which includes the layer-boundary rules); type check; unit and integration tests | Any step fails; coverage below thresholds on `domain` and `application` (target 90%) |
 | `security` | Secret scan on the repository; dependency audit for production dependencies; dependency review on pull requests (new vulnerable or disallowed-license packages) | Any high or critical finding without a recorded exception |
 | `docker-build` | Build the `runner` image (no push) with Buildx and registry-backed layer cache; scan the image | Build fails; fixable high or critical vulnerabilities in the image |
 | `e2e` | Run the built container with `APP_ENV=ci`; Playwright (Chromium, Firefox, WebKit; mobile and desktop viewports) on the journeys in `SCREEN_FLOWS.md`; axe on every route in both themes; failure states exercised by intercepting `/api/contact` in the browser | Any failing journey, any critical or serious axe violation |
@@ -914,18 +935,18 @@ Maps to the backlog in `TECHNICAL_PLAN.md` §6 (Phase 0.3, 5.1 to 5.4, 6.1 to 6.
 
 These add to the open questions in the earlier documents.
 
-| ID | Question | Default assumed |
-|---|---|---|
-| **O1** | Launch on **Vercel** (Target A) and add the VPS later, or go to the **VPS** (Target B) from the start? | Container built either way; decide before P3 |
-| **O2** | VPS provider, region, and size? | One small instance (1 vCPU and 1 to 2 GB RAM), region near most recruiters |
-| **O3** | DNS provider and registrar, and willingness to put a CDN or proxy (for example Cloudflare's) in front later? | Direct DNS to the VPS at first |
-| **O4** | Staging on the same host (cheaper) or a separate host (safer)? | Same host, separate subdomain |
-| **O5** | Container registry: GitHub Container Registry or another? | GitHub Container Registry |
-| **O6** | Where should off-host backups live (needed for env files now, and the database in Phase 7)? | An encrypted bucket or storage you control; undecided |
-| **O7** | Who receives alerts (uptime, disk, certificate, failed deploys) and by which channel? | Your email |
-| **O8** | Should the privacy note mention that the edge keeps short-lived access logs with IP addresses (KI-C5)? Ties to Q8. | Yes, one sentence |
-| **O9** | Is a required reviewer for production acceptable when you are the only maintainer (KI-C13), or do you want a second reviewer? | Self-approval as a deliberate pause |
-| **O10** | Do you want automatic weekly redeploys to pick up base-image patches, or manual redeploys? | Automatic to staging, approval for production |
+| ID | Question | Default assumed | Status |
+|---|---|---|---|
+| **O1** | Launch on **Vercel** (Target A) and add the VPS later, or go to the **VPS** (Target B) from the start? | Container built either way; decide before P3 | **Answered:** Vercel first |
+| **O2** | VPS provider, region, and size? | One small instance (1 vCPU and 1 to 2 GB RAM), region near most recruiters | Deferred (no VPS) |
+| **O3** | DNS provider and registrar, and willingness to put a CDN or proxy (for example Cloudflare's) in front later? | Direct DNS to the VPS at first | Deferred; no custom domain yet |
+| **O4** | Staging on the same host (cheaper) or a separate host (safer)? | Same host, separate subdomain | Not applicable |
+| **O5** | Container registry: GitHub Container Registry or another? | GitHub Container Registry | Not applicable (no container registry) |
+| **O6** | Where should off-host backups live (needed for env files now, and the database in Phase 7)? | An encrypted bucket or storage you control; undecided | Deferred (no database; env files are not stored on a host) |
+| **O7** | Who receives alerts (uptime, disk, certificate, failed deploys) and by which channel? | Your email | Open: no alerting yet |
+| **O8** | Should the privacy note mention that the edge keeps short-lived access logs with IP addresses (KI-C5)? Ties to Q8. | Yes, one sentence | Not applicable (no edge proxy logs); Vercel's own logs apply |
+| **O9** | Is a required reviewer for production acceptable when you are the only maintainer (KI-C13), or do you want a second reviewer? | Self-approval as a deliberate pause | Not applicable (no gated production deploy) |
+| **O10** | Do you want automatic weekly redeploys to pick up base-image patches, or manual redeploys? | Automatic to staging, approval for production | Not applicable |
 
 ---
 
@@ -933,7 +954,7 @@ These add to the open questions in the earlier documents.
 
 | # | Document | Answers |
 |---|---|---|
-| 0 | *Requirements & Architecture* | What the product is and why |
+| 0 | `REQUIREMENTS.md` | What the product is and why |
 | 1 | `TECHNICAL_PLAN.md` | How it is structured and in what order it is built |
 | 2 | `SYSTEM_DESIGN.md` | Business workflow, data schema, rules, security and consistency |
 | 3 | `SCREEN_FLOWS.md` | Every screen and flow |
