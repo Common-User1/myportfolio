@@ -1,0 +1,9 @@
+# Store text as LF in the repository on every OS (stops the "LF will be replaced by CRLF" warnings).
+* text=auto eol=lf
+
+# Never touch binary files.
+*.png  binary
+*.jpg  binary
+*.ico  binary
+*.pdf  binary
+*.woff2 binary
