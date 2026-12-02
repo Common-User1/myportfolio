@@ -1,8 +1,8 @@
 # API.md
 
 **Project:** Personal Portfolio (internship and job applications)
-**Status:** Draft v1.0, 28 Nov 2026
-**Companion documents:** *Requirements & Architecture*, `TECHNICAL_PLAN.md`, `SYSTEM_DESIGN.md`, `SCREEN_FLOWS.md`, `design_guidelines.md`
+**Status:** v1.1, reviewed 1 Dec 2026. The contact route and the health route are built and tested; the guestbook and view-counter routes, the database variables, and analytics are **deferred, not built**. Each table below says which. Decisions are logged in [`DECISIONS_AND_CORRECTIONS.md`](DECISIONS_AND_CORRECTIONS.md), which wins on any conflict.
+**Companion documents:** [`REQUIREMENTS.md`](REQUIREMENTS.md), `TECHNICAL_PLAN.md`, `SYSTEM_DESIGN.md`, `SCREEN_FLOWS.md`, `design_guidelines.md`
 **Audience:** the owner and any future maintainer. This is the reference for every runtime interface the application exposes and every configuration value it reads.
 
 ---
@@ -17,7 +17,7 @@ The site is statically generated, so the runtime API is deliberately tiny:
 |---|---|---|
 | Mutating HTTP routes (POST/PATCH/DELETE) | **1** (`POST /api/contact`) | No PATCH or DELETE routes exist, by design |
 | Read-only runtime routes | **1** (`GET /api/health`) | Liveness only |
-| Generated or static GET routes | pages, `sitemap.xml`, `robots.txt`, `manifest`, `opengraph-image`, `resume.pdf` | Listed for completeness |
+| Generated or static GET routes | pages, `sitemap.xml`, `robots.txt`, `opengraph-image`, `twitter-image`, icons, `resume.pdf` | Listed for completeness |
 | Optional (Phase 7, only with `FEATURE_DB=true`) | 2 POST routes | Guestbook and view counter |
 | Administrative mutations | **0 HTTP routes** | Moderation and maintenance run as scripts, not HTTP endpoints (least privilege) |
 
@@ -44,68 +44,75 @@ Writing the precise contract exposed several improvements. Where this document d
 ### 1.1 Conventions
 
 - Configuration comes **only** from environment variables (Twelve-Factor III). Nothing environment-specific is committed.
-- Two typed, Zod-validated modules: `src/server/config/env.server.ts` (server-only, may hold secrets) and `src/server/config/env.public.ts` (only `NEXT_PUBLIC_*`, safe for the browser).
+- One typed, Zod-validated module: `src/server/config/env.server.ts` (server-only, may hold secrets). The one public variable (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`) is read directly where it is used; a separate public module was not needed.
 - The server module is validated at **process start** through `src/instrumentation.ts`; a missing or inconsistent value stops the process with a readable message naming the variable. The app never starts half-configured.
 - `.env.example` is committed with placeholders only. `.env.local` is git-ignored. Production and preview secrets live only in the hosting provider's secret store.
 - **Scope meanings:** *build* is read while building, *server* only by server code at runtime, *public* is inlined into the browser bundle (never put a secret here).
 
 ### 1.2 Variables
 
-| Variable | Scope | Secret | Required | Default | Validation | Read by |
-|---|---|---|---|---|---|---|
-| `NODE_ENV` | server | no | always | `development` locally | One of `development`, `test`, `production` | `env.server.ts`, framework |
-| `PORT` | server | no | no | `3000` | Integer 1 to 65535 | Container entrypoint (Twelve-Factor VII) |
-| `SITE_URL` | build + server | no | always | none | Absolute URL; **no trailing slash**; `https` required when `NODE_ENV=production` | `next.config.ts`, `src/app/sitemap.ts`, `src/app/robots.ts`, `src/lib/seo.ts`, origin check |
-| `LOG_LEVEL` | server | no | no | `info` | One of `debug`, `info`, `warn`, `error` | `src/server/infrastructure/logging/stdout-logger.ts` |
-| `MAILER_DRIVER` | server | no | no | `console` (dev), **must be** `resend` in production | `resend` or `console` | `src/server/container.ts` |
-| `SPAM_VERIFIER` | server | no | no | `noop` (dev), **must be** `turnstile` in production | `turnstile` or `noop` | `src/server/container.ts` |
-| `CONTACT_TO_EMAIL` | server | no (personal data) | when `MAILER_DRIVER=resend` | none | Valid email, at most 254 chars | `resend-mailer.ts` |
-| `CONTACT_FROM_EMAIL` | server | no | when `MAILER_DRIVER=resend` | none | Valid email on a **verified sending domain** (cannot be checked at startup; see KI-6) | `resend-mailer.ts` |
-| `RESEND_API_KEY` | server | **yes** | when `MAILER_DRIVER=resend` | none | Non-empty; created as a **send-only** key | `resend-mailer.ts` |
-| `TURNSTILE_SECRET_KEY` | server | **yes** | when `SPAM_VERIFIER=turnstile` | none | Non-empty | `turnstile-verifier.ts` |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | public | no | when `SPAM_VERIFIER=turnstile` | none | Non-empty | `BotCheck` component |
-| `NEXT_PUBLIC_ANALYTICS_DOMAIN` | public | no | no | unset (analytics off) | Hostname without scheme | Analytics script loader in `src/app/layout.tsx` |
-| `FEATURE_DB` | server | no | no | `false` | Boolean | `container.ts` (registers optional routes and adapters) |
-| `DATABASE_URL` | server | **yes** | when `FEATURE_DB=true` | none | Connection string for the **`app_rw`** role; TLS required | Database adapters (Phase 7) |
-| `IP_HASH_SALT` | server | **yes** | when `FEATURE_DB=true` | none | At least 32 random characters | Guestbook adapter (Phase 7) |
+| Variable | Scope | Secret | Required | Default | Validation | Read by | Status |
+|---|---|---|---|---|---|---|---|
+| `NODE_ENV` | server | no | set by the framework | `development` locally | Framework setting (`production` for any production build); **not** used for safety rules | framework | Framework setting |
+| `APP_ENV` | server | no | no | `local` | One of `local`, `ci`, `staging`, `production`. **Drives the safety rules:** staging and production require real adapters and `https` | `src/server/config/env.server.ts`, `next.config.ts`, `src/lib/seo.ts` | **Done** |
+| `PORT` | server | no | no | `3000` | Integer 1 to 65535 | The host or `next start -p` (Twelve-Factor VII) | Host setting |
+| `SITE_URL` | build + server | no | always | none | Absolute URL; **no trailing slash**; `https` required when `APP_ENV` is `staging` or `production` | `next.config.ts`, `src/app/sitemap.ts`, `src/app/robots.ts`, `src/lib/seo.ts`, origin check | **Done** |
+| `LOG_LEVEL` | server | no | no | `info` | One of `debug`, `info`, `warn`, `error` | `src/server/infrastructure/logging/stdout-logger.ts` | **Done** |
+| `MAILER_DRIVER` | server | no | no | `console` (dev), **must be** `resend` in staging and production | `resend` or `console` | `src/server/container.ts` | **Done** |
+| `SPAM_VERIFIER` | server | no | no | `noop` (dev), **must be** `turnstile` in staging and production | `turnstile` or `noop` | `src/server/container.ts` | **Done** |
+| `CONTACT_TO_EMAIL` | server | no (personal data) | when `MAILER_DRIVER=resend` | none | Valid email, at most 254 chars | `resend-mailer.ts` | **Done** |
+| `CONTACT_FROM_EMAIL` | server | no | when `MAILER_DRIVER=resend` | none | Valid email on a **verified sending domain** (cannot be checked at startup; see KI-6) | `resend-mailer.ts` | **Done** |
+| `RELEASE_SHA` | build + server | no | no | unset (`X-Release` shows `dev`) | Non-empty string | `src/app/api/health/route.ts` | Optional; not set on Vercel yet |
+| `RESEND_API_KEY` | server | **yes** | when `MAILER_DRIVER=resend` | none | Non-empty; created as a **send-only** key | `resend-mailer.ts` | **Done** |
+| `TURNSTILE_SECRET_KEY` | server | **yes** | when `SPAM_VERIFIER=turnstile` | none | Non-empty | `turnstile-verifier.ts` | **Done** |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | public | no | when `SPAM_VERIFIER=turnstile` | none | Non-empty | `src/components/forms/bot-check.tsx` | **Done** |
+| `NEXT_PUBLIC_ANALYTICS_DOMAIN` | public | no | no | unset (analytics off) | Hostname without scheme | Analytics script loader in `src/app/layout.tsx` | Not built (no analytics) |
+| `FEATURE_DB` | server | no | no | `false` | Boolean | `container.ts` (registers optional routes and adapters) | Deferred |
+| `DATABASE_URL` | server | **yes** | when `FEATURE_DB=true` | none | Connection string for the **`app_rw`** role; TLS required | Database adapters (Phase 7) | Deferred |
+| `IP_HASH_SALT` | server | **yes** | when `FEATURE_DB=true` | none | At least 32 random characters | Guestbook adapter (Phase 7) | Deferred |
 
 ### 1.3 Cross-variable rules (enforced at startup)
 
 | Rule | Failure message (summary) |
 |---|---|
-| `NODE_ENV=production` requires `MAILER_DRIVER=resend` | "Console mailer is not allowed in production" |
-| `NODE_ENV=production` requires `SPAM_VERIFIER=turnstile` | "No-op bot check is not allowed in production" |
+| `APP_ENV` of `staging` or `production` requires `MAILER_DRIVER=resend` | "Console mailer is not allowed in staging or production" |
+| `APP_ENV` of `staging` or `production` requires `SPAM_VERIFIER=turnstile` | "No-op bot check is not allowed in staging or production" |
 | `MAILER_DRIVER=resend` requires `RESEND_API_KEY`, `CONTACT_TO_EMAIL`, `CONTACT_FROM_EMAIL` | Names the missing variable |
 | `SPAM_VERIFIER=turnstile` requires `TURNSTILE_SECRET_KEY` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Names the missing variable |
-| `FEATURE_DB=true` requires `DATABASE_URL` and `IP_HASH_SALT` | Names the missing variable |
-| `FEATURE_DB=true` requires a TLS-enabled `DATABASE_URL` | "Database connection must use TLS" |
-| `SITE_URL` must be `https` and have no trailing slash in production | States the offending value type, never echoes secrets |
-| No secret-scoped variable may start with `NEXT_PUBLIC_` | Build fails (guard in the env module and a CI scan of the client bundle) |
+| *(deferred)* `FEATURE_DB=true` requires `DATABASE_URL` and `IP_HASH_SALT` | Names the missing variable |
+| *(deferred)* `FEATURE_DB=true` requires a TLS-enabled `DATABASE_URL` | "Database connection must use TLS" |
+| `SITE_URL` must be `https` in staging and production, and never have a trailing slash | States the offending value type, never echoes secrets |
+| No secret-scoped variable may start with `NEXT_PUBLIC_` | Enforced by convention and review; a client-bundle scan is not yet automated |
 
 ### 1.4 Values per environment
 
 | Variable | Local | Preview (per pull request) | Production |
 |---|---|---|---|
-| `NODE_ENV` | `development` | `production` | `production` |
-| `SITE_URL` | `http://localhost:3000` | The preview URL | Canonical `https` domain |
-| `MAILER_DRIVER` | `console` | `console`, or `resend` pointed at a test inbox | `resend` |
+| `APP_ENV` | `local` | `staging` | `production` |
+| `SITE_URL` | `http://localhost:3000` | An `https` URL (the production URL is fine; previews are also allowed by the request host) | `https://michaeljohnfelices.vercel.app` until a custom domain exists |
+| `MAILER_DRIVER` | `console` | `resend` (required by the staging rules) | `resend` |
 | `SPAM_VERIFIER` | `noop` | `turnstile` with **test keys** | `turnstile` with real keys |
-| `RESEND_API_KEY` | not set | test key or not set | Real send-only key |
+| `RESEND_API_KEY` | not set | the same send-only key (previews send real email to the owner) | Real send-only key |
 | `TURNSTILE_SECRET_KEY` / site key | not set | Cloudflare's published test keys (verify current values in Cloudflare's documentation): an always-pass pair for happy-path E2E tests, plus its documented always-fail pair for failure tests | Real keys |
-| `FEATURE_DB` | `false` | `false` | `false` until Phase 7 |
+| `FEATURE_DB` | *(deferred; not read)* | | |
 
-Note: in preview with `NODE_ENV=production`, the production rules in §1.3 would reject `console` and `noop`. Preview therefore uses real adapters pointed at test resources (test inbox, test bot-check keys), which also gives better parity with production (Twelve-Factor X).
+Note: Vercel Preview deployments set `APP_ENV=staging`, so they must use real adapters (the staging rules in §1.3). Previews therefore use the real Resend key, which delivers only to the owner's inbox, and Cloudflare's always-pass test keys for the bot check.
 
 ### 1.5 `.env.example` (committed)
 
-```bash
+```
 # --- Core ---
-NODE_ENV=development
+# APP_ENV drives safety rules: staging and production REQUIRE real adapters and https.
+#   local | ci | staging | production
+APP_ENV=local
+# Canonical site URL, no trailing slash. Target (once the domain is bought and verified):
+#   https://michaeljohnfelices.com
 SITE_URL=http://localhost:3000
 LOG_LEVEL=info
-# PORT=3000
+# Set by CI/hosting at build time (optional): short commit SHA, returned as X-Release.
+# RELEASE_SHA=
 
-# --- Adapter selection (production must use resend + turnstile) ---
+# --- Adapter selection (staging and production must use resend + turnstile) ---
 MAILER_DRIVER=console
 SPAM_VERIFIER=noop
 
@@ -117,14 +124,6 @@ SPAM_VERIFIER=noop
 # --- Bot check (required when SPAM_VERIFIER=turnstile) ---
 # TURNSTILE_SECRET_KEY=replace-me
 # NEXT_PUBLIC_TURNSTILE_SITE_KEY=replace-me
-
-# --- Analytics (optional) ---
-# NEXT_PUBLIC_ANALYTICS_DOMAIN=your-domain.example
-
-# --- Phase 7 only ---
-# FEATURE_DB=false
-# DATABASE_URL=postgres://app_rw:replace-me@host:5432/portfolio?sslmode=require
-# IP_HASH_SALT=replace-with-32-plus-random-characters
 ```
 
 ### 1.6 Secret handling rules
@@ -183,7 +182,7 @@ Source paths are relative to the repository root and follow `TECHNICAL_PLAN.md` 
 
 | Method | Path | Description | Source files |
 |---|---|---|---|
-| **POST** | `/api/contact` | Validate a contact message, verify the bot check, and email it to the owner. Nothing is stored. | **Route adapter:** `src/app/api/contact/route.ts` · **HTTP helpers (new):** `src/app/api/_lib/read-json-body.ts`, `check-origin.ts`, `error-response.ts`, `request-id.ts` · **Use case:** `src/server/application/use-cases/submit-contact.ts` · **Schema and rules:** `src/domain/contact/contact.schema.ts`, `contact.types.ts` · **Ports:** `src/server/application/ports/mailer.ts`, `spam-verifier.ts`, `logger.ts` · **Adapters:** `src/server/infrastructure/mail/resend-mailer.ts`, `console-mailer.ts`; `src/server/infrastructure/spam/turnstile-verifier.ts`, `noop-verifier.ts` · **Wiring:** `src/server/container.ts` · **Client:** `src/components/forms/ContactForm.tsx`, `useContactForm.ts`, `BotCheck.tsx` |
+| **POST** | `/api/contact` | Validate a contact message, verify the bot check, and email it to the owner. Nothing is stored. | **Route adapter:** `src/app/api/contact/route.ts` · **HTTP helpers (new):** `src/app/api/_lib/read-json-body.ts`, `check-origin.ts`, `respond.ts`, `request-id.ts` · **Use case:** `src/server/application/use-cases/submit-contact.ts` · **Schema and rules:** `src/domain/contact/contact.schema.ts` · **Ports:** `src/server/application/ports/mailer.ts`, `spam-verifier.ts`, `logger.ts` · **Adapters:** `src/server/infrastructure/mail/resend-mailer.ts`, `console-mailer.ts`; `src/server/infrastructure/spam/turnstile-verifier.ts`, `noop-verifier.ts` · **Wiring:** `src/server/container.ts` · **Client:** `src/components/forms/contact-form.tsx`, `use-contact-form.ts`, `bot-check.tsx`, `error-summary.tsx` |
 
 #### Request
 
@@ -219,7 +218,7 @@ Idempotency-Key: 6f1d2c1e-0f8a-4b7e-9d52-3c1a2b4e5f60
 | # | Step | On failure |
 |---|---|---|
 | 1 | Method check | 405 |
-| 2 | Origin check (`Origin` present and different from `SITE_URL` origin) | 403 `FORBIDDEN_ORIGIN` |
+| 2 | Origin check (`Origin` present and different from both the `SITE_URL` origin and the request host, so preview URLs work) | 403 `FORBIDDEN_ORIGIN` |
 | 3 | Content type check | 415 |
 | 4 | Read body with the 8 KB cap | 413 |
 | 5 | Parse JSON; must be an object with known fields only | 400 `BAD_REQUEST` |
@@ -269,20 +268,21 @@ The browser separately loads the bot-check widget script and iframe from the pro
 | Method | Path | Description | Source files |
 |---|---|---|---|
 | GET, HEAD | `/api/health` | Liveness check for the container health check and uptime monitors. Returns `200 { "status": "ok" }`. Performs **no** dependency calls (so a mail or bot-check outage cannot mark the app unhealthy and trigger restarts). `no-store`. | `src/app/api/health/route.ts` **(new)** (must be `force-dynamic`) |
-| GET | `/sitemap.xml` | Lists published project pages and static pages | `src/app/sitemap.ts`; `src/server/application/use-cases/get-projects.ts` |
+| GET | `/sitemap.xml` | Lists published project pages and static pages | `src/app/sitemap.ts`; `src/server/application/use-cases/content-queries.ts` |
 | GET | `/robots.txt` | Crawl rules and sitemap location | `src/app/robots.ts` |
-| GET | `/manifest.webmanifest` | App metadata | `src/app/manifest.ts` |
-| GET | `/opengraph-image` | Default share image (per-project variants optional) | `src/app/opengraph-image.tsx` |
+| GET | `/manifest.webmanifest` | App metadata. **Not built.** | n/a |
+| GET | `/opengraph-image`, `/twitter-image` | Generated share image (1200×630) with the name, headline, and host, read from the profile. Project pages use their cover image instead. | `src/app/opengraph-image.tsx`, `src/app/twitter-image.tsx`, `src/lib/og-image.tsx` |
+| GET | `/icon.svg`, `/favicon.ico`, `/apple-icon.png` | Favicon set | `src/app/icon.svg`, `src/app/favicon.ico`, `src/app/apple-icon.png` |
 
 ### 3.3 Module M1: Content pages (read-only, statically generated)
 
 | Method | Path | Description | Source files |
 |---|---|---|---|
-| GET | `/` | Home | `src/app/page.tsx`; use cases `get-profile.ts`, `get-projects.ts` |
-| GET | `/projects` | Projects index (published only, newest first) | `src/app/projects/page.tsx`; `get-projects.ts` |
-| GET | `/projects/[slug]` | Project detail; archived slugs show the notice or redirect; draft and unknown slugs return 404 | `src/app/projects/[slug]/page.tsx`; `get-project.ts`; `src/server/infrastructure/content/fs-content-repository.ts`, `mdx-parser.ts` |
-| GET | `/about` | About, skills, experience, education | `src/app/about/page.tsx`; `get-profile.ts` |
-| GET | `/contact` | Contact page hosting the form | `src/app/contact/page.tsx`; `src/components/forms/ContactForm.tsx` |
+| GET | `/` | Home | `src/app/page.tsx`; `content-queries.ts` |
+| GET | `/projects` | Projects index (published only, newest first) | `src/app/projects/page.tsx`; `content-queries.ts` |
+| GET | `/projects/[slug]` | Project detail; archived slugs show the notice or redirect; draft and unknown slugs return 404 | `src/app/projects/[slug]/page.tsx`; `src/server/application/use-cases/content-queries.ts`; `src/server/infrastructure/content/fs-content-repository.ts` |
+| GET | `/about` | About, skills, experience, education | `src/app/about/page.tsx`; `content-queries.ts` |
+| GET | `/contact` | Contact page hosting the form | `src/app/contact/page.tsx`; `src/components/forms/contact-form.tsx` |
 | GET | `/privacy` | Privacy note | `src/app/privacy/page.tsx` |
 | GET | any unmatched path | 404 screen | `src/app/not-found.tsx` |
 | n/a | configured old paths | 308 redirects generated from `content/data/redirects.yaml` | `next.config.ts`; `src/domain/project/project.rules.ts` (loop and shadow checks) |
@@ -292,10 +292,10 @@ The browser separately loads the bot-check widget script and iframe from the pro
 | Method | Path | Description | Source files |
 |---|---|---|---|
 | GET | `/resume.pdf` | Résumé at a stable URL; the visible date comes from the profile | `public/resume.pdf`; `content/data/profile.yaml` (`resume.updatedAt`); CI check BR-13 |
-| GET | `/og/*` | Default social images | `public/og/` |
+| GET | `/og/*` | **Not built**; the share image is generated (see above) | n/a |
 | GET | hashed build assets | JS, CSS, fonts, images; immutable caching | build output |
 
-### 3.5 Module M5: Guestbook (optional, Phase 7, requires `FEATURE_DB=true`)
+### 3.5 Module M5: Guestbook (optional, Phase 7, requires `FEATURE_DB=true`) (deferred, not built)
 
 When `FEATURE_DB=false` this route is not registered and returns 404.
 
@@ -306,7 +306,7 @@ When `FEATURE_DB=false` this route is not registered and returns 404.
 
 Request body: `displayName` (2 to 60), `message` (2 to 280, plain text), `turnstileToken`, `website` (honeypot). Success: `201 { "ok": true, "status": "pending" }`. Same error catalog and processing order as §3.1 (validate before verifying the token).
 
-### 3.6 Module M6: View counters (optional, Phase 7, requires `FEATURE_DB=true`)
+### 3.6 Module M6: View counters (optional, Phase 7, requires `FEATURE_DB=true`) (deferred, not built)
 
 | Method | Path | Description | Source files |
 |---|---|---|---|
@@ -318,8 +318,8 @@ Request body: `{ "slug": "<project-slug>" }`. Response: `204` with no body. The 
 
 | Mutator | Trigger | What it changes | Source file | Privilege |
 |---|---|---|---|---|
-| Content validation | CI and local | Nothing (read-only check) | `scripts/validate-content.ts` | none |
-| Link checker | Scheduled | Nothing (reports) | `scripts/check-links.ts` | none |
+| Content validation | CI and local | Nothing (read-only check) | `scripts/validate-content.mts` | none |
+| Link checker | Scheduled | Nothing (reports). **Not built.** | `scripts/check-links.ts` (planned) | none |
 | Guestbook moderation (Phase 7) | Owner runs manually | `guestbook_entries.status` and `moderated_at` for pending rows | `scripts/moderate-guestbook.ts` **(new)** | `moderator` role: `SELECT`, and `UPDATE (status, moderated_at)` only |
 | Orphan counter cleanup (Phase 7, hybrid) | Owner or schedule | Deletes counters whose slug no longer exists | `scripts/prune-view-counters.ts` **(new)** | A dedicated maintenance role (the runtime role cannot `DELETE`) |
 | Migrations (Phase 7) | CI only | Schema | `migrations/*.sql` **(new)** | `migrator` role, never present at runtime |
@@ -368,7 +368,7 @@ Request body: `{ "slug": "<project-slug>" }`. Response: `204` with no body. The 
 | Tests required | Unit: honeypot, each validation rule, sanitization of header values, each failure path, "mail never sent on failure paths". Integration: every status in §2.1 the route can emit, `no-store`, 413, 415, 403, 405. Contract: mailer and verifier adapters share one suite. E2E: success, 422, 429, 502 |
 | Docs | This file §3.1; `SCREEN_FLOWS.md` F3 |
 
-### 4.3 `POST /api/guestbook` (optional, Phase 7)
+### 4.3 `POST /api/guestbook` (optional, Phase 7) (deferred, not built)
 
 | Check | Status and detail |
 |---|---|
@@ -388,7 +388,7 @@ Request body: `{ "slug": "<project-slug>" }`. Response: `204` with no body. The 
 | Tests required | Unit and integration against a real database: constraint violations, rate-limit window, plain-text rendering of hostile input; concurrent inserts |
 | Docs | This file §3.5; `SYSTEM_DESIGN.md` BR-15, BR-16 |
 
-### 4.4 `POST /api/views` (optional, Phase 7)
+### 4.4 `POST /api/views` (optional, Phase 7) (deferred, not built)
 
 | Check | Status and detail |
 |---|---|
@@ -420,6 +420,8 @@ Request body: `{ "slug": "<project-slug>" }`. Response: `204` with no body. The 
 ## 5. Known Issues and Maintenance Rules
 
 ### 5.1 Known issues
+
+**Status at 1 Dec 2026:** KI-1 (public values are read at build time), KI-3 (no rate limit is configured yet), and KI-6 (the Resend test sender is in use, so mail reaches only the owner's Resend account email) are live. KI-8 was confirmed in production: the contact form works with the production CSP. Issues about the database, view counters, and the guestbook are deferred with those features.
 
 | ID | Issue | Impact | Mitigation or decision |
 |---|---|---|---|
@@ -467,10 +469,10 @@ Request body: `{ "slug": "<project-slug>" }`. Response: `204` with no body. The 
 
 These add to the open questions in `SYSTEM_DESIGN.md` §6 and `SCREEN_FLOWS.md` §7.
 
-| ID | Question | Default assumed |
-|---|---|---|
-| A1 | Do you want the optional `Idempotency-Key` flow, or keep the simpler "client guard only" approach? | Include the header (cheap; provider support to be confirmed) |
-| A2 | Contact rate limit: is 5 requests per 10 minutes per IP acceptable, or do you expect shared networks (campus, office) that need a higher limit? | 5 per 10 minutes |
-| A3 | Should the uptime monitor hit `/api/health` or the home page? | `/api/health` for the container, home page for the external monitor |
-| A4 | Do you want a per-project share image (extra route work) or one default image? | One default image |
-| A5 | If Q2 changes to "store contact messages", should that be a new table or stay out of scope? | Out of scope; would require a revision of `SYSTEM_DESIGN.md` |
+| ID | Question | Default assumed | Status |
+|---|---|---|---|
+| A1 | Do you want the optional `Idempotency-Key` flow, or keep the simpler "client guard only" approach? | Include the header (cheap; provider support to be confirmed) | **Done:** the header is implemented and forwarded to Resend; confirm in Resend's documentation that it is honored |
+| A2 | Contact rate limit: is 5 requests per 10 minutes per IP acceptable, or do you expect shared networks (campus, office) that need a higher limit? | 5 per 10 minutes | Open: no rate limit is configured yet (Vercel Firewall, plan-dependent) |
+| A3 | Should the uptime monitor hit `/api/health` or the home page? | `/api/health` for the container, home page for the external monitor | **Partly done:** `/api/health` exists; no external monitor yet |
+| A4 | Do you want a per-project share image (extra route work) or one default image? | One default image | **Applied:** one generated share image; project pages use their cover |
+| A5 | If Q2 changes to "store contact messages", should that be a new table or stay out of scope? | Out of scope; would require a revision of `SYSTEM_DESIGN.md` | Out of scope |
