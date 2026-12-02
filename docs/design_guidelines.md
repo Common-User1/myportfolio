@@ -1,8 +1,8 @@
 # design_guidelines.md
 
 **Project:** Personal Portfolio (internship and job applications)
-**Status:** Draft v1.0, 28 Nov 2026
-**Companion documents:** *Requirements & Architecture*, `TECHNICAL_PLAN.md`, `SYSTEM_DESIGN.md`, `SCREEN_FLOWS.md`
+**Status:** v1.1, reviewed 1 Dec 2026. The tokens in §1.8 are copied from the implemented `src/styles/tokens.css`; components in §3 are implemented in `src/components/**` and `src/app/globals.css`. Data tables (§3.4) exist only through the MDX `Table` wrapper; the sidebar (§2.6) is deliberately not built.
+**Companion documents:** [`REQUIREMENTS.md`](REQUIREMENTS.md), `TECHNICAL_PLAN.md`, `SYSTEM_DESIGN.md`, `SCREEN_FLOWS.md`
 **Style basis:** *Minimalism & Swiss Style* (selected from the UI/UX skill's style database in `SCREEN_FLOWS.md` §0.1): grid-based, generous whitespace, one accent color, clear type hierarchy, no decorative shadows or gradients, fast loading.
 
 ---
@@ -193,7 +193,7 @@ In dark theme shadows are barely visible, so floating surfaces also use `--color
 | Exit rule | Exits are about 60 to 70% of the entering duration | Menu close faster than open |
 | `--z-header` / `--z-nav-panel` / `--z-skip-link` | 20 / 30 / 100 | Only z-indexes in the system |
 
-**Breakpoints** (mobile-first `min-width`; CSS variables cannot be used inside media queries, so these live in one shared config consumed by Tailwind and any CSS):
+**Breakpoints** (mobile-first `min-width`; CSS variables cannot be used inside media queries, so the same values appear as literals in the media queries of `globals.css`; they match Tailwind's default `sm`, `md`, `lg`, and `xl`):
 
 | Name | Min width | Typical change |
 |---|---|---|
@@ -205,9 +205,11 @@ In dark theme shadows are barely visible, so floating surfaces also use `--color
 
 Minimum supported width without breakage: **320px**. Animate only `transform` and `opacity`.
 
-### 1.8 `tokens.css` (reference implementation)
+### 1.8 `tokens.css` (the implemented file, `src/styles/tokens.css`)
 
-```css
+```
+/* Design tokens: single source of truth for color, type, spacing, radius, shadow, motion.
+   Components use SEMANTIC tokens only. See design_guidelines.md §1. */
 :root {
   color-scheme: light dark;
 
@@ -239,7 +241,7 @@ Minimum supported width without breakage: **320px**. Animate only `transform` an
   --color-warning:        light-dark(var(--amber-800), var(--amber-300));
 
   /* Typography */
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+  --font-sans: var(--font-inter, "Inter"), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
                Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --text-display: clamp(2.25rem, 1.6rem + 3vw, 3.5rem);
@@ -275,20 +277,11 @@ Minimum supported width without breakage: **320px**. Animate only `transform` an
 :root[data-theme="dark"]  { color-scheme: dark; }
 @media (min-width: 768px)  { :root { --gutter: 1.5rem; --header-h: 4rem; } }
 @media (min-width: 1024px) { :root { --gutter: 2rem; } }
-
-/* Foundations that every screen inherits */
-html { scroll-padding-top: calc(var(--header-h) + var(--space-2)); }
-body { background: var(--color-bg); color: var(--color-text);
-       font: 400 var(--text-body)/1.5 var(--font-sans); }
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important; scroll-behavior: auto !important; }
-}
 ```
 
-**Tailwind integration:** Tailwind consumes these variables through its theme configuration (the `@theme` block in v4 or `theme.extend` in v3), so utility classes such as `bg-surface` or `text-muted` resolve to semantic tokens. Raw-value utilities (`bg-[#fff]`, arbitrary pixel spacing) are banned by lint.
+The foundations that every screen inherits (body colors and font, heading sizes, the 2px focus ring, `scroll-padding-top` for the sticky header, and the reduced-motion rule) live in `src/app/globals.css` under `@layer base`.
+
+**Tailwind integration (as built):** Tailwind v4 is imported in `globals.css` and used for layout utilities (flex, grid, gap, responsive classes). Component styling uses token-based classes in `globals.css` under `@layer components` (`.btn`, `.card`, `.tag`, `.input`, `.notice`, and so on), so nothing in the components contains a raw color or pixel value. Mapping the tokens into Tailwind's theme (for utilities such as `bg-surface`) was not done.
 
 ---
 
@@ -568,6 +561,7 @@ Target: **WCAG 2.2 Level AA**, with some project rules deliberately stricter (no
 - [ ] No meaning conveyed by color alone
 - [ ] Works at 320px without horizontal scroll and at 200% zoom
 - [ ] Motion limited to `transform` and `opacity`, within 150 to 300ms, and removed under `prefers-reduced-motion`
+- [ ] A rule that hides or changes a component at a breakpoint out-ranks the component's base class. Equal specificity means the later rule wins (for example `.btn.menu-button`, not `.menu-button`, because `.btn` is defined later). Check every breakpoint in a real browser.
 - [ ] Hover is an enhancement; nothing essential depends on hover
 - [ ] Unit and axe tests added; Storybook-style states or fixtures documented
 
@@ -633,16 +627,16 @@ Target: **WCAG 2.2 Level AA**, with some project rules deliberately stricter (no
 - A lint rule banning raw hex colors, arbitrary pixel values, and `outline: none` without a replacement
 - A test that fails when a screen contains more than one `primary` button
 - Image alt and dimension checks at build time
-- Lighthouse budgets from the Requirements doc §4
+- Lighthouse budgets from the `REQUIREMENTS.md` §4
 
 ---
 
 ## 5. Open Design Decisions
 
-| ID | Question | Default assumed |
-|---|---|---|
-| D1 | Do you have brand colors, a logo, or a preferred typeface that should replace the default accent (blue) and Inter? (Ties to Q10.) | Default tokens in §1 |
-| D2 | Is a personal photo wanted (affects the avatar token and About layout)? | No photo |
-| D3 | Do you want a sticky header on mobile, or a header that scrolls away to maximize reading space? | Sticky (simplest and keeps navigation reachable) |
-| D4 | Should cards be fully outlined (current) or borderless with whitespace only? | Outlined |
-| D5 | Are you comfortable requiring a browser that supports the CSS `light-dark()` function (widely available in current browsers)? | Yes; otherwise generate the dark block at build time |
+| ID | Question | Default assumed | Status |
+|---|---|---|---|
+| D1 | Do you have brand colors, a logo, or a preferred typeface that should replace the default accent (blue) and Inter? (Ties to Q10.) | Default tokens in §1 | **Default applied:** default tokens, no brand yet |
+| D2 | Is a personal photo wanted (affects the avatar token and About layout)? | No photo | **Applied:** no photo |
+| D3 | Do you want a sticky header on mobile, or a header that scrolls away to maximize reading space? | Sticky (simplest and keeps navigation reachable) | **Applied:** sticky |
+| D4 | Should cards be fully outlined (current) or borderless with whitespace only? | Outlined | **Applied:** outlined |
+| D5 | Are you comfortable requiring a browser that supports the CSS `light-dark()` function (widely available in current browsers)? | Yes; otherwise generate the dark block at build time | **Applied:** `light-dark()` is used |
