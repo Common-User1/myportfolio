@@ -1,8 +1,8 @@
 # TECHNICAL_PLAN.md
 
 **Project:** Personal Portfolio (internship and job applications)
-**Status:** Draft v1.0, 28 Nov 2026
-**Depends on:** *Personal Portfolio: Requirements & Architecture* (approved)
+**Status:** v1.1, reviewed 1 Dec 2026. Phases 0 to 3 are built in thin form and the site is live; §6 shows the status of every phase. Deliberate differences from this plan are in [`DECISIONS_AND_CORRECTIONS.md`](DECISIONS_AND_CORRECTIONS.md), which wins on any conflict.
+**Depends on:** [`REQUIREMENTS.md`](REQUIREMENTS.md)
 **Methodology:** Spec-driven development. This document is the contract; code that diverges from it requires a spec change first.
 
 ---
@@ -15,7 +15,7 @@
 | "Backend" | Server-only modules inside the same repo (`src/server`) plus one route handler | Keeps a hard backend/frontend boundary without a second deployable. |
 | Persistence at launch | **None.** Content is MDX and typed data files in Git | No relational data exists at launch. |
 | Persistence in Phase 7 (optional) | PostgreSQL | Only if you choose to add a guestbook or view counters. Specified in §4.3 so the design is ready, not built. |
-| Package manager and runtime | pnpm, Node LTS pinned via `.nvmrc` and `engines` | Twelve-Factor II (dependencies) and X (parity). |
+| Package manager and runtime | npm with a committed `package-lock.json`, Node 22 pinned via `.nvmrc` and `engines` | Twelve-Factor II (dependencies) and X (parity). |
 
 **Note on "full list of DB entities":** because launch has no database, §4 lists (a) the **content entities** (the real data model, stored as files), (b) the **transient** contact message (never persisted), and (c) the **optional Phase 7 relational entities** with full field specs. If you want a database from day one, say so and Phase 0 and Phase 1 gain a migrations step.
 
@@ -43,90 +43,68 @@ Infrastructure (src/server/infrastructure)    Adapters: file content repo, Resen
 - Infrastructure implements the ports.
 - Presentation calls application use cases. It never touches infrastructure directly.
 - Wiring happens in exactly one place: the composition root (`src/server/container.ts`).
-- Boundaries are enforced mechanically (dependency-cruiser rules in CI), not by convention.
+- Boundaries are enforced mechanically (ESLint `no-restricted-imports` rules in `eslint.config.mjs`, run in CI), not by convention.
 
 ### 1.2 Directory structure
 
 ```
-portfolio/
-├─ .github/workflows/ci.yml            CI pipeline
-├─ .nvmrc                              Pinned Node version
-├─ .env.example                        Documented variables, no real values
-├─ Dockerfile                          Multi-stage, non-root (see §9)
-├─ next.config.ts                      Security headers, standalone output, redirects import
-├─ tsconfig.json                       strict: true
-├─ eslint.config.mjs                   Lint rules incl. no-restricted-imports per layer
-├─ .dependency-cruiser.cjs             Layer boundary rules
-├─ playwright.config.ts
-├─ vitest.config.ts
+myportfolio/
+├─ .github/
+│  ├─ workflows/ci.yml                 CI: verify and security jobs
+│  ├─ dependabot.yml                   Weekly updates (TypeScript and @types/node majors ignored)
+│  └─ PULL_REQUEST_TEMPLATE.md
+├─ .editorconfig  .gitattributes  .gitignore  .nvmrc  .env.example
+├─ eslint.config.mjs                   Lint rules, layer boundaries, no class inheritance
+├─ next.config.ts                      Security headers, CSP, redirects from content/data/redirects.yaml
+├─ postcss.config.mjs  tsconfig.json  vitest.config.ts
+├─ package.json  package-lock.json
 │
-├─ content/
-│  ├─ projects/                        One MDX file per project (source of truth)
-│  │  └─ example-project.mdx
-│  ├─ data/
-│  │  ├─ profile.yaml
-│  │  ├─ skills.yaml
-│  │  ├─ experience.yaml
-│  │  ├─ education.yaml
-│  │  └─ redirects.yaml                Old slug -> new slug
-│  └─ assets/                          Source images (optimized at build)
-│
+├─ content/                            YOUR CONTENT: the source of truth
+│  ├─ projects/                        One MDX file per project
+│  └─ data/                            profile, skills, experience, education, redirects (YAML)
 ├─ public/
-│  ├─ resume.pdf                       Stable URL, replaced on update
-│  └─ og/                              Default share images
-│
+│  ├─ resume.pdf                       Stable URL; the link is hidden when the file is absent
+│  ├─ theme-init.js                    Applies the saved theme before first paint
+│  └─ projects/<slug>/cover.png        Project cover images
 ├─ scripts/
-│  ├─ validate-content.ts              Twelve-Factor XII: one-off admin task
-│  └─ check-links.ts
+│  └─ validate-content.mts             Validates content, files, and redirects; compiles every MDX file
+├─ docs/                               These documents
 │
 ├─ src/
+│  ├─ instrumentation.ts               Startup hook
+│  ├─ instrumentation-node.ts          Validates the environment; exits on a bad configuration
 │  ├─ domain/                          PURE: no framework, no I/O
-│  │  ├─ project/        project.schema.ts, project.types.ts, project.rules.ts
-│  │  ├─ profile/        profile.schema.ts, skill.schema.ts, experience.schema.ts, education.schema.ts
-│  │  ├─ contact/        contact.schema.ts, contact.types.ts
-│  │  └─ shared/         result.ts, errors.ts
-│  │
-│  ├─ server/                          SERVER ONLY (import "server-only")
+│  │  ├─ shared/                       result.ts, dates.ts
+│  │  ├─ project/                      project.schema.ts, project.rules.ts
+│  │  ├─ profile/                      profile.schema.ts (profile, skills, experience, education, redirects)
+│  │  └─ contact/                      contact.schema.ts
+│  ├─ server/                          Server code only
 │  │  ├─ application/
-│  │  │  ├─ ports/       content-repository.ts, mailer.ts, spam-verifier.ts, logger.ts, clock.ts
-│  │  │  └─ use-cases/   get-projects.ts, get-project.ts, get-profile.ts, submit-contact.ts
+│  │  │  ├─ ports/                     content-repository, mailer, spam-verifier, logger
+│  │  │  └─ use-cases/                 content-queries.ts, submit-contact.ts
 │  │  ├─ infrastructure/
-│  │  │  ├─ content/     fs-content-repository.ts, mdx-parser.ts
-│  │  │  ├─ mail/        resend-mailer.ts, console-mailer.ts   (console = dev/test fake)
-│  │  │  ├─ spam/        turnstile-verifier.ts, noop-verifier.ts
-│  │  │  └─ logging/     stdout-logger.ts
-│  │  ├─ config/         env.server.ts, env.public.ts          (Zod-validated)
+│  │  │  ├─ content/                   fs-content-repository.ts
+│  │  │  ├─ mail/                      resend-mailer.ts, console-mailer.ts
+│  │  │  ├─ spam/                      turnstile-verifier.ts, noop-verifier.ts
+│  │  │  └─ logging/                   stdout-logger.ts
+│  │  ├─ config/env.server.ts          Validated environment
 │  │  └─ container.ts                  Composition root
-│  │
-│  ├─ app/                             PRESENTATION: routes
-│  │  ├─ layout.tsx, globals.css, not-found.tsx, error.tsx
-│  │  ├─ page.tsx                      Home
-│  │  ├─ projects/page.tsx             Index
-│  │  ├─ projects/[slug]/page.tsx      Detail (generateStaticParams)
-│  │  ├─ about/page.tsx
-│  │  ├─ contact/page.tsx
-│  │  ├─ api/contact/route.ts          Thin adapter: parse -> use case -> HTTP response
-│  │  ├─ sitemap.ts, robots.ts, manifest.ts
-│  │  └─ opengraph-image.tsx
-│  │
-│  ├─ components/
-│  │  ├─ ui/                           Primitives: Button, Link, Card, Tag, Heading, FormField, VisuallyHidden
-│  │  ├─ layout/                       Header, Footer, Container, SkipLink, MobileNav, ThemeToggle
-│  │  ├─ sections/                     Hero, FeaturedProjects, ProjectGrid, ProjectHeader, SkillsList, ExperienceTimeline
-│  │  ├─ forms/                        ContactForm (+ useContactForm hook)
-│  │  └─ mdx/                          MDX component map (headings, code, figure with required alt)
-│  │
-│  ├─ lib/                             Shared client-safe helpers
-│  │  ├─ cn.ts, format-date.ts, seo.ts
-│  │  └─ theme/                        ThemeProvider (the single theme state)
-│  │
-│  └─ styles/tokens.css                Design tokens (CSS variables, light and dark)
-│
+│  ├─ app/                             Routes (presentation)
+│  │  ├─ layout.tsx  page.tsx  globals.css  error.tsx  not-found.tsx
+│  │  ├─ projects/ (index and [slug])  about/  contact/  privacy/
+│  │  ├─ api/contact/route.ts  api/health/route.ts  api/_lib/
+│  │  ├─ sitemap.ts  robots.ts  icon.svg  favicon.ico  apple-icon.png
+│  │  ├─ opengraph-image.tsx  twitter-image.tsx
+│  │  └─ fonts/                        Inter (Latin subset), self-hosted
+│  ├─ components/                      ui, layout, sections, forms, mdx
+│  ├─ lib/                             format-date, resume, seo, og-image
+│  └─ styles/tokens.css                Design tokens
 └─ tests/
-   ├─ unit/            mirrors src/ layout
-   ├─ integration/     contact route, content pipeline
-   ├─ e2e/             Playwright specs
-   └─ fixtures/        valid and invalid MDX samples
+   ├─ unit/                            5 files, 40 tests
+   └─ stubs/server-only.ts
+
+Planned, not built: Dockerfile and compose files, Playwright end-to-end tests, Lighthouse CI,
+and the optional database layer (see CI_CD_ROADMAP.md and SYSTEM_DESIGN.md).
 ```
 
 ### 1.3 Backend vs. frontend boundary
@@ -210,7 +188,7 @@ Each module lists its **responsibility**, **public surface**, and **dependencies
 | **O**pen/Closed | New email provider = new adapter file plus one line in the container. `submitContact` is unchanged. |
 | **L**iskov Substitution | `ConsoleMailer` and `ResendMailer` honor the identical `Mailer` contract (same `Result` shape, same error types). A shared contract test suite runs against both. |
 | **I**nterface Segregation | `Mailer` exposes only `send`. `SpamVerifier` exposes only `verify`. No "god" service interfaces. |
-| **D**ependency Inversion | Use cases receive ports via constructor or function parameters. Only the container names concrete classes. Verified by dependency-cruiser. |
+| **D**ependency Inversion | Use cases receive ports via constructor or function parameters. Only the container names concrete classes. Verified by the ESLint boundary rules. |
 
 ### 3.3 DRY, KISS, composition
 
@@ -222,7 +200,7 @@ Each module lists its **responsibility**, **public surface**, and **dependencies
 
 ### 3.4 Mechanical guardrails (so principles do not erode)
 
-- `dependency-cruiser`: forbids domain importing anything, presentation importing infrastructure, and application importing infrastructure.
+- ESLint `no-restricted-imports` (in `eslint.config.mjs`): forbids the domain importing anything, presentation importing infrastructure, and application importing infrastructure.
 - ESLint `no-restricted-imports` and `no-restricted-syntax` (class inheritance banned).
 - `import "server-only"` in all server modules.
 - TypeScript `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`.
@@ -425,13 +403,28 @@ Responses are `Cache-Control: no-store`. Provider names and raw errors are never
 
 ## 6. Sequenced Implementation Backlog
 
+**Status at 1 Dec 2026** (the task tables below are the original plan; this table says what happened):
+
+| Phase | Status | Notes |
+|---|---|---|
+| 0. Foundations | Done (thin) | Repo, CI (verify and security jobs), tokens, layout shell, security headers, environment validation. Not done: branch protection, SHA-pinned actions. |
+| 1. Domain and content | Done | Schemas, rules, file repository, content validator (also compiles MDX), read-side queries. |
+| 2. Core pages | Done | Home, Projects, Project detail, About, Contact, Privacy, 404, error; redirects from YAML; the résumé link appears only when the file exists. |
+| 3. Contact | Done | Form, API route, Resend and Turnstile adapters with local fakes, tests. Rate limiting is not configured (platform setting). |
+| 4. Discoverability and quality | Partly done | SEO metadata, sitemap, robots, favicon, and share image done. Analytics not built; Lighthouse and the accessibility audit not run. |
+| 5. Hardening and release | Partly done | Live on Vercel. Container and VPS tasks deferred; the CSP still allows inline scripts. |
+| 6. Operations | Not built | Uptime alerts, scheduled checks, and a secret-rotation drill. |
+| 7. Optional database | Deferred | Decision Q1: no database. |
+
+Not adopted: Prettier, dependency-cruiser, jscpd, Playwright (yet), Lighthouse CI (yet).
+
 Each task has an ID, an acceptance criterion (AC), and dependencies. A phase is complete only when its **exit gate** passes in CI.
 
 ### Phase 0: Foundations
 | ID | Task | AC | Deps |
 |---|---|---|---|
-| 0.1 | Init repo, pnpm, Node pin, TypeScript strict | `pnpm build` succeeds on empty app | none |
-| 0.2 | ESLint, Prettier, dependency-cruiser, layer rules | A deliberate boundary violation fails lint (proven by a fixture test) | 0.1 |
+| 0.1 | Init repo, npm, Node pin, TypeScript strict | `npm run build` succeeds on empty app | none |
+| 0.2 | ESLint with layer rules (Prettier and dependency-cruiser were not adopted) | A deliberate boundary violation fails lint (proven by a fixture test) | 0.1 |
 | 0.3 | CI pipeline (install, lint, type check, test, build) | Pipeline green on PR | 0.2 |
 | 0.4 | Env modules with Zod; `.env.example` | App refuses to start with missing required variable; public and server vars separated | 0.1 |
 | 0.5 | Security headers and CSP in `next.config.ts` | Header check script passes | 0.1 |
@@ -445,7 +438,7 @@ Each task has an ID, an acceptance criterion (AC), and dependencies. A phase is 
 | 1.1 | Domain schemas (project, profile, skills, experience, education, redirect, contact) | Unit tests cover valid and invalid cases for every field in §4 | 0.1 |
 | 1.2 | Cross-entity rules (featured limit, unique slugs/order, redirect loops) | Each rule has a failing-fixture test | 1.1 |
 | 1.3 | `ContentRepository` port and `FsContentRepository` + MDX parser | Loads fixtures; invalid content produces a precise error naming file and field | 1.1 |
-| 1.4 | `scripts/validate-content.ts`, wired into CI | Invalid fixture fails CI | 1.3 |
+| 1.4 | `scripts/validate-content.mts`, wired into CI | Invalid fixture fails CI | 1.3 |
 | 1.5 | Use cases: get-projects, get-project, get-profile | Drafts never returned; covered by unit tests with a fake repo | 1.3 |
 | 1.6 | Composition root | One place selects adapters from env | 1.5, 0.4 |
 | **Gate** | Content validated end to end in CI | | |
@@ -466,7 +459,7 @@ Each task has an ID, an acceptance criterion (AC), and dependencies. A phase is 
 | ID | Task | AC | Deps |
 |---|---|---|---|
 | 3.1 | Ports and fakes: `Mailer`, `SpamVerifier` | Contract tests defined | 1.1 |
-| 3.2 | `submitContact` use case | Every row of the edge-case table in the Requirements doc §7 has a test | 3.1 |
+| 3.2 | `submitContact` use case | Every row of the edge-case table in the `REQUIREMENTS.md` §7 has a test | 3.1 |
 | 3.3 | Adapters: Resend, Turnstile (plus console and noop for dev) | Contract tests pass for real and fake adapters; noop blocked in production | 3.1 |
 | 3.4 | Route handler adapter | Status mapping matches §5.2; body limit enforced | 3.2 |
 | 3.5 | `ContactForm` and `useContactForm` | Inline errors, live-region announcements, focus management, double-submit guarded | 2.1 |
@@ -518,7 +511,7 @@ Each task has an ID, an acceptance criterion (AC), and dependencies. A phase is 
 2. Contact messages are emailed only and not stored.
 3. English only at launch.
 4. Deployment target is Vercel for launch, with a container image as a portable fallback.
-5. Two to four projects are ready to feature at launch.
+5. One project (Grade Checker) is published at launch; two more may be added later.
 6. Domain and email sender are verified before Phase 5.
 
 ### Constraints
@@ -545,13 +538,13 @@ Each task has an ID, an acceptance criterion (AC), and dependencies. A phase is 
 
 | Level | Tooling | Scope | Runs |
 |---|---|---|---|
-| Static | TypeScript, ESLint, dependency-cruiser, jscpd | Types, style, layer boundaries, duplication | Every commit |
+| Static | TypeScript, ESLint (including layer boundaries) | Types, style, layer boundaries | Every commit |
 | Unit | Vitest | Domain schemas and rules, use cases with fakes, utilities, hooks | Every commit |
 | Component | Vitest + Testing Library + axe | UI primitives and sections: rendering, keyboard, ARIA | Every commit |
 | Integration | Vitest | Content pipeline against fixture directory; `/api/contact` route with fake adapters; adapter contract tests | Every PR |
 | E2E | Playwright (Chromium, Firefox, WebKit; mobile and desktop viewports) | Critical journeys | Every PR against the preview deploy |
 | Accessibility | axe via Playwright on every route; manual keyboard and screen-reader pass | WCAG 2.2 AA | Every PR (automated); pre-release (manual) |
-| Performance | Lighthouse CI | Budgets from the Requirements doc §4 | Every PR |
+| Performance | Lighthouse CI | Budgets from the `REQUIREMENTS.md` §4 | Every PR |
 | Security | Dependency audit, secret scanning, security header check | Supply chain and configuration | Every PR and weekly |
 
 ### 8.2 Unit tests (examples that must exist)
@@ -596,6 +589,8 @@ Each task has an ID, an acceptance criterion (AC), and dependencies. A phase is 
 ---
 
 ## 9. Deployment and Packaging Strategy
+
+**Status:** deployed on Vercel (Target A in `CI_CD_ROADMAP.md`), with a pull-request preview for every branch. Containers, the registry, and the VPS path below are a plan, not built.
 
 ### 9.1 Pipeline (Twelve-Factor V: build, release, run)
 
