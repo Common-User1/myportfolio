@@ -1,8 +1,8 @@
 # SYSTEM_DESIGN.md
 
 **Project:** Personal Portfolio (internship and job applications)
-**Status:** Draft v1.0, 28 Nov 2026
-**Companion documents:** *Requirements & Architecture* (approved), `TECHNICAL_PLAN.md`
+**Status:** v1.1, reviewed 1 Dec 2026. The site runs as **Profile A** (no database, no stored messages), so §3 (the relational schema) and the guestbook and view counters are **deferred, not built**. Answered questions are marked in §6. Decisions are logged in [`DECISIONS_AND_CORRECTIONS.md`](DECISIONS_AND_CORRECTIONS.md), which wins on any conflict.
+**Companion documents:** [`REQUIREMENTS.md`](REQUIREMENTS.md), `TECHNICAL_PLAN.md`
 **Scope of this document:** the "what and why" of the system: business workflow, data, rules, and constraints. `TECHNICAL_PLAN.md` remains the "how and in what order."
 
 **Where this document refines `TECHNICAL_PLAN.md`:** §4.3 there described the optional database tables briefly. §3 below is the complete schema and **supersedes** it. The main change is that `page_view_counters` is keyed by a foreign key to `projects` in the full schema, with a documented slug-keyed variant for the hybrid profile.
@@ -89,6 +89,8 @@ pending --(approve)--> approved
 | CI/CD | Git-hosted pipeline | Validate, test, build, deploy | Twelve-Factor V |
 
 ### 2.1 Deployment profiles for data
+
+**Selected for launch: Profile A.** Profiles B and C stay documented for a future decision.
 
 | Profile | What is stored where | Recommended |
 |---|---|---|
@@ -524,29 +526,29 @@ A scheduled admin script removes counters whose slug no longer exists in the con
 
 ---
 
-## 6. Unresolved Business and Domain Questions
+## 6. Business and Domain Questions (answered and open)
 
 "Default" is what the documents currently assume if you do not answer. "Blocks" is the earliest phase that cannot be finished without an answer.
 
-| ID | Question | Why it matters | Current default | Blocks |
-|---|---|---|---|---|
-| Q1 | Do you want a database at all, or stay in Profile A? | Determines whether §3 is built or only documented | Profile A (no database) | Phase 7 |
-| Q2 | Should contact messages be stored (for example, to track conversations), or only emailed? | Changes data classification, retention duties, and adds a table | Emailed only, not stored | Phase 3 |
-| Q3 | Will any project be under NDA or in a private repository? | Needs access gating (which we excluded) or a redacted case-study format | None; all public | Phase 2 |
-| Q4 | Do you need different résumé versions per role (for example, frontend vs. backend)? | Adds multiple files, dates, and URLs; affects BR-13 | One résumé | Phase 2 |
-| Q5 | Which exact projects launch, and does each have a live demo and public repository? | Drives content, link rules, and minimum viable content | Two to four projects, links optional | Phase 5 |
-| Q6 | Should a guestbook exist at all, and who moderates it? | A public write surface carries ongoing moderation work and abuse risk | No guestbook | Phase 7 |
-| Q7 | What retention period applies to `ip_hash` rows and analytics data? | Privacy hygiene; determines the purge script | 30 days for `ip_hash`; analytics per provider default | Phase 7 |
-| Q8 | Which privacy and consumer-protection rules apply to you and your expected visitors (cookie rules, data-protection law)? | Decides whether a privacy notice is needed and what it says; this document is not legal advice | Cookieless analytics; no stored contact data; short privacy note | Phase 4 |
-| Q9 | May a moderation decision be reversed, and should decisions be audited? | Affects whether terminal states are truly terminal and whether an audit table is needed | Terminal; no audit table | Phase 7 |
-| Q10 | Do you need a headshot or personal photo, and is there a brand identity (logo, colors, fonts)? | Overrides default design tokens; images need alt text and performance handling | No photo; default tokens | Phase 0 (tokens) |
-| Q11 | What is the target response time for contact messages, and should visitors be told? | Sets expectations on the form and success message | No promise stated | Phase 3 |
-| Q12 | Domain name, registrar, and verified email-sending domain? | Required for production HTTPS and deliverability | Not yet chosen | Phase 5 |
-| Q13 | If a database is added: acceptable data-loss window (RPO) and recovery time (RTO)? | Sets backup frequency and tests | Provider default daily backups; PITR if free | Phase 7 |
-| Q14 | Will testimonials, recommendations, or certifications be added later? | Would introduce new entities and moderation or verification rules | Out of scope | Post-launch |
-| Q15 | Should the site support a second language (for example, for applications abroad)? | Affects routing, content model (translation per field), and SEO | English only | Post-launch |
-| Q16 | Is analytics wanted at all, and which product? | Impacts CSP allow-list and privacy note | Cookieless analytics | Phase 4 |
-| Q17 | What is the policy for old projects: archive, hide, or delete? | Drives BR-18 and redirect upkeep | Archive; keep URL working | Phase 6 |
-| Q18 | Who besides you (a mentor, a friend) may be given edit access to the repository, and with what permissions? | PoLP for the repo itself | Owner only | Phase 6 |
+| ID | Question | Why it matters | Current default | Blocks | Status |
+|---|---|---|---|---|---|
+| Q1 | Do you want a database at all, or stay in Profile A? | Determines whether §3 is built or only documented | Profile A (no database) | Phase 7 | **Answered:** no database |
+| Q2 | Should contact messages be stored (for example, to track conversations), or only emailed? | Changes data classification, retention duties, and adds a table | Emailed only, not stored | Phase 3 | **Answered:** emailed only |
+| Q3 | Will any project be under NDA or in a private repository? | Needs access gating (which we excluded) or a redacted case-study format | None; all public | Phase 2 | **Answered:** none |
+| Q4 | Do you need different résumé versions per role (for example, frontend vs. backend)? | Adds multiple files, dates, and URLs; affects BR-13 | One résumé | Phase 2 | **Applied:** one résumé |
+| Q5 | Which exact projects launch, and does each have a live demo and public repository? | Drives content, link rules, and minimum viable content | Two to four projects, links optional | Phase 5 | **Answered:** one project at launch (Grade Checker) |
+| Q6 | Should a guestbook exist at all, and who moderates it? | A public write surface carries ongoing moderation work and abuse risk | No guestbook | Phase 7 | **Answered by omission:** no guestbook |
+| Q7 | What retention period applies to `ip_hash` rows and analytics data? | Privacy hygiene; determines the purge script | 30 days for `ip_hash`; analytics per provider default | Phase 7 | Not applicable while there is no database or analytics |
+| Q8 | Which privacy and consumer-protection rules apply to you and your expected visitors (cookie rules, data-protection law)? | Decides whether a privacy notice is needed and what it says; this document is not legal advice | Cookieless analytics; no stored contact data; short privacy note | Phase 4 | **Partly done:** a short privacy page exists; the owner should review its wording |
+| Q9 | May a moderation decision be reversed, and should decisions be audited? | Affects whether terminal states are truly terminal and whether an audit table is needed | Terminal; no audit table | Phase 7 | Not applicable (no guestbook) |
+| Q10 | Do you need a headshot or personal photo, and is there a brand identity (logo, colors, fonts)? | Overrides default design tokens; images need alt text and performance handling | No photo; default tokens | Phase 0 (tokens) | **Default applied:** no photo, default tokens; revisit with brand choices |
+| Q11 | What is the target response time for contact messages, and should visitors be told? | Sets expectations on the form and success message | No promise stated | Phase 3 | Open: no response-time promise is shown |
+| Q12 | Domain name, registrar, and verified email-sending domain? | Required for production HTTPS and deliverability | Not yet chosen | Phase 5 | **Interim:** free `vercel.app` address; custom domain not bought |
+| Q13 | If a database is added: acceptable data-loss window (RPO) and recovery time (RTO)? | Sets backup frequency and tests | Provider default daily backups; PITR if free | Phase 7 | Not applicable (no database) |
+| Q14 | Will testimonials, recommendations, or certifications be added later? | Would introduce new entities and moderation or verification rules | Out of scope | Post-launch | Out of scope |
+| Q15 | Should the site support a second language (for example, for applications abroad)? | Affects routing, content model (translation per field), and SEO | English only | Post-launch | Out of scope |
+| Q16 | Is analytics wanted at all, and which product? | Impacts CSP allow-list and privacy note | Cookieless analytics | Phase 4 | **Decided:** no analytics yet |
+| Q17 | What is the policy for old projects: archive, hide, or delete? | Drives BR-18 and redirect upkeep | Archive; keep URL working | Phase 6 | **Default applied:** archive and keep the URL working |
+| Q18 | Who besides you (a mentor, a friend) may be given edit access to the repository, and with what permissions? | PoLP for the repo itself | Owner only | Phase 6 | **Default applied:** owner only |
 
-**Suggested order for answering:** Q1, Q2, Q3, Q5, Q12 first. They gate the most work.
+**Still worth deciding next:** Q12 (custom domain), Q16 (analytics), Q11 (response-time wording), and Q8 (review the privacy page).

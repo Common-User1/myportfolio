@@ -1,9 +1,23 @@
 # SCREEN_FLOWS.md
 
 **Project:** Personal Portfolio (internship and job applications)
-**Status:** Draft v1.0, 28 Nov 2026
-**Companion documents:** *Requirements & Architecture* (approved), `TECHNICAL_PLAN.md`, `SYSTEM_DESIGN.md`
+**Status:** v1.1, reviewed 1 Dec 2026. All screens in §1 are built except the optional guestbook (S11, deferred). Differences from the original text are in "Implementation notes" below.
+**Companion documents:** [`REQUIREMENTS.md`](REQUIREMENTS.md), `TECHNICAL_PLAN.md`, `SYSTEM_DESIGN.md`
 **Scope:** every screen the system has, how screens connect, what each screen contains and does, and the multi-step flows (visitor and owner) that cross them.
+
+### Implementation notes (1 Dec 2026)
+
+| Topic | What was built |
+|---|---|
+| Screens | S0 to S10 are built. S11 (guestbook) is deferred with the database. S9 (archived notice) is built as a notice on the project page. |
+| Home action | The primary action links straight to the project while exactly one project is published, and to `/projects` otherwise. |
+| One project | Home shows only existing projects (no placeholder cards); the "View all projects" link and the previous/next navigation appear only when there is something to link to. |
+| Navigation | Header and footer as specified; the Résumé item and footer link appear only when `public/resume.pdf` exists. |
+| Theme control | A button reading "Theme: System", "Theme: Light", or "Theme: Dark", announced politely. |
+| Route changes | `RouteFocus` moves focus to the new page's H1 and announces the title. |
+| Contact form | Error summary with focus, inline errors, honeypot, Turnstile with a direct-email fallback, preserved values, pending state with `aria-disabled`, and a success panel with focus. |
+| Privacy page | Built with a short, plain statement (no analytics, no cookies, theme stored locally). |
+| Not built | Analytics events (§5.3), because there is no analytics. |
 
 ---
 
@@ -11,7 +25,7 @@
 
 ### 0.1 Design direction check
 
-The UI/UX skill's design-system generator was run for "personal portfolio developer minimal editorial". Its top match was a *Scroll-Triggered Storytelling* page pattern with a *Brutalism* style. **I rejected both as a poor fit:** scroll-driven chapters work against a recruiter who skims for one to two minutes on a phone, and brutalism's raw look conflicts with the approved "minimal, editorial, content-first" direction. A follow-up style search returned *Minimalism & Swiss Style* (grid-based, single accent, high contrast, no decorative shadows, requires 4.5:1 contrast, keyboard support, visible focus, and reduced-motion), which matches the approved direction and is used here. Color and type tokens remain those in the Requirements doc §11; fonts stay self-hosted (the generator's hosted-font import would conflict with the privacy and performance rules).
+The UI/UX skill's design-system generator was run for "personal portfolio developer minimal editorial". Its top match was a *Scroll-Triggered Storytelling* page pattern with a *Brutalism* style. **I rejected both as a poor fit:** scroll-driven chapters work against a recruiter who skims for one to two minutes on a phone, and brutalism's raw look conflicts with the approved "minimal, editorial, content-first" direction. A follow-up style search returned *Minimalism & Swiss Style* (grid-based, single accent, high contrast, no decorative shadows, requires 4.5:1 contrast, keyboard support, visible focus, and reduced-motion), which matches the approved direction and is used here. Color and type tokens remain those in the `REQUIREMENTS.md` §11; fonts stay self-hosted (the generator's hosted-font import would conflict with the privacy and performance rules).
 
 UX guidance from the skill's database that this document applies:
 - **Focusable error summary** for failed form validation, with focus moved to it and each item linking to its field, in addition to inline errors (this strengthens the contact form spec in `TECHNICAL_PLAN.md` §5).
@@ -607,6 +621,8 @@ Sent only through the cookieless analytics product (Q16); no names, emails, or m
 
 ### 5.4 New components introduced by this document
 
+**Built:** `ProjectCard`, `ProjectGrid`, `Breadcrumbs`, `ProjectNav`, `EmptyState`, `ErrorSummary`, `BotCheck`, `TagList`. **Not built as separate components:** `ProseContainer` (the `.prose` style class instead), `EducationList`, `ResumeLink`, and `SocialLinks` (rendered inline on the About page and in the footer), and `StatusMessage` (inline live regions instead).
+
 These are additions to the scaffolding in `TECHNICAL_PLAN.md` §1.2 and are built on existing primitives (composition, no inheritance):
 
 | Component | Location | Used by |
@@ -647,12 +663,12 @@ These are additions to the scaffolding in `TECHNICAL_PLAN.md` §1.2 and are buil
 
 These add to the 18 questions in `SYSTEM_DESIGN.md` §6.
 
-| ID | Question | Default assumed |
-|---|---|---|
-| SF1 | Wording of the primary Home action: "See my work", "View projects", or something with your voice? | "See my work" |
-| SF2 | Should the résumé open in a new tab or download directly? | Open in a new tab (works well on phones) |
-| SF3 | Do you want a photo on About (ties to Q10)? | No photo |
-| SF4 | Should project pages show a "Contact me about this" call to action, or keep one generic contact CTA? | One generic closing CTA |
-| SF5 | Is a separate Privacy page acceptable, or should the note live only in the footer and contact form (ties to Q8)? | Separate short page |
-| SF6 | Is a technology filter on Projects wanted from the start? | No; revisit above about eight projects |
-| SF7 | Should the direct email be shown as plain text (easy to copy) in addition to the `mailto:` link? | Yes, both |
+| ID | Question | Default assumed | Status |
+|---|---|---|---|
+| SF1 | Wording of the primary Home action: "See my work", "View projects", or something with your voice? | "See my work" | **Applied:** "See my work" |
+| SF2 | Should the résumé open in a new tab or download directly? | Open in a new tab (works well on phones) | **Applied:** new tab |
+| SF3 | Do you want a photo on About (ties to Q10)? | No photo | **Applied:** no photo |
+| SF4 | Should project pages show a "Contact me about this" call to action, or keep one generic contact CTA? | One generic closing CTA | **Applied:** one generic closing CTA |
+| SF5 | Is a separate Privacy page acceptable, or should the note live only in the footer and contact form (ties to Q8)? | Separate short page | **Applied:** separate Privacy page |
+| SF6 | Is a technology filter on Projects wanted from the start? | No; revisit above about eight projects | **Applied:** no filter |
+| SF7 | Should the direct email be shown as plain text (easy to copy) in addition to the `mailto:` link? | Yes, both | **Applied:** the address is the visible link text |
