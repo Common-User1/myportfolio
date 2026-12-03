@@ -1,0 +1,49 @@
+---
+title: Barangay Services Portal
+summary: A web app where residents request barangay documents online and track their status, while staff review and process requests from an admin dashboard.
+role: Student Developer
+period:
+  start: 2026-12-02
+stack: [Next.js, TypeScript, Tailwind CSS, shadcn/ui, React Hook Form, Zod, Supabase, PostgreSQL, Vercel]
+status: published
+featured: true
+order: 2
+links:
+  repo: https://github.com/Common-User1/barangay-portal
+  demo: https://barangay-portal-eosin.vercel.app
+cover:
+  src: /projects/barangay-portal/cover.png
+  alt: "Admin dashboard with request count cards, a search box, a status filter, and a table of barangay document requests."
+  width: 1363
+  height: 719
+publishedAt: 2026-12-03
+---
+
+## Problem
+
+Getting a barangay clearance or certificate usually means going to the barangay hall, waiting in line, and coming back later to ask whether the document is ready. For residents, especially senior citizens and people who live far from the hall, this takes time and offers no way to know the status of a request. For staff, requests are handled manually and are hard to track.
+
+I built the Barangay Services Portal to move this process online. Residents can submit a request in a few steps and check its progress at any time, and staff can process every request from a single dashboard.
+
+## Approach
+
+I built the app with Next.js and TypeScript, styled it with Tailwind CSS and shadcn/ui, and used Supabase for the PostgreSQL database and authentication. Forms use React Hook Form with Zod validation, and the app is deployed on Vercel.
+
+The design focuses on users who may not be comfortable with technology:
+
+- **Step-by-step request form:** Choose a document, enter details, review, and submit, with a progress indicator and a review screen before sending.
+- **Clear error messages:** Validation messages explain how to fix the problem, for example when the address is incomplete or the mobile number format is wrong.
+- **Package-tracking style timeline:** Residents enter a reference number and see which stage their request is in, along with any comment from staff.
+- **Large tap targets and readable text:** The layout is mobile-first and works on small screens.
+
+Staff have their own area with request counts, search, a status filter, and a review page. Staff can only move a request to a valid next step (review, approve, ready for pickup, or reject), and a reason is required when rejecting so the resident understands why.
+
+Security is handled in the database, not only in the interface. Row Level Security is enabled on every table, staff permissions are enforced with database policies, and roles cannot be changed from the app. The public tracker calls a database function that returns only the document name, status, and history for one reference number, so names, addresses, and phone numbers are never exposed.
+
+The database changes are saved as SQL migrations in the repository, and all database calls live in a services folder so the backend can be changed later without touching the components.
+
+## Outcome
+
+The Barangay Services Portal is deployed and available through its live demo. The full flow works end to end: a resident submits a request, staff review it from the dashboard, and the resident sees the updated status and comment in the tracker. Demo accounts for the staff and resident roles are listed in the repository README.
+
+This is a portfolio project, so the demo only contains dummy data. It shows my ability to design a multi-role application with authentication, form validation, database design, and security policies, and to plan the user experience around real users. Planned improvements include announcements, PDF certificates with QR verification, notifications, and a request history for logged-in residents.
