@@ -1,7 +1,7 @@
 # REQUIREMENTS.md: Requirements and Architecture
 
 **Project:** Personal portfolio of Michael John Felices (internship and job applications)
-**Version:** 1.1, reviewed 1 Dec 2026 (first written 28 Nov 2026 as "Requirements & Architecture")
+**Version:** 1.2, reviewed 4 Dec 2026 (first written 28 Nov 2026 as "Requirements & Architecture")
 **Status:** Launched at `https://michaeljohnfelices.vercel.app`. Decisions that changed during the build are in [`DECISIONS_AND_CORRECTIONS.md`](DECISIONS_AND_CORRECTIONS.md), which wins on any conflict. See [`README.md`](README.md) in this folder for the full document map.
 
 ---
@@ -52,7 +52,7 @@ Every principle from the brief is mapped to a concrete decision. "Where" points 
 | FR-4 | **Résumé.** A single PDF at a stable URL with a visible last-updated date. The link appears only when the file exists. | Done |
 | FR-5 | **Contact form.** Name, email, message. Validated on client and server, protected by Turnstile and a honeypot, delivered by email, with clear success and error states. The direct email and social links are always shown as a fallback. | Done (see Known limitations for the interim email sender) |
 | FR-6 | **SEO and sharing.** Per-page title and description, Open Graph and Twitter cards with a generated share image, favicon, sitemap, robots, canonical URLs. | Done |
-| FR-7 | **Theme.** Light and dark modes that follow the system preference and can be overridden; the choice persists in one place. | Done |
+| FR-7 | **Theme.** Dark by default for everyone, with a light option; the choice persists in one place. | Done |
 | FR-8 | **Analytics.** Privacy-friendly, cookieless analytics. | Not built. The privacy page states there is none. |
 
 ---
@@ -155,7 +155,7 @@ Each project is one MDX file in `content/projects/`. The schema is `src/domain/p
 ## 8. Data and State
 
 - **Content:** build-time, read-only, from MDX and YAML. Single source of truth.
-- **Theme:** one external store (the saved value); an inline script applies it before first paint.
+- **Theme:** one external store (the saved value; only "light" is stored, dark is the default); an inline script applies it before first paint.
 - **Form state:** local to the form component, managed by a reducer; no global store.
 - **No client-side data fetching** other than the single contact request, so no state library is needed.
 - **ACID position:** there is no relational data, so nothing to violate. Git provides atomic, durable, versioned changes to content.
@@ -205,7 +205,7 @@ The app validates the environment at startup and exits with a clear message if i
 
 ## 11. UI/UX and Design System
 
-The design system is specified in [`design_guidelines.md`](design_guidelines.md) and implemented in `src/styles/tokens.css` and `src/app/globals.css`. Style direction: minimal and editorial (Minimalism and Swiss Style), content-first, restrained motion, one typeface (Inter, self-hosted), one accent color. Screens and flows are in [`SCREEN_FLOWS.md`](SCREEN_FLOWS.md).
+The design system is specified in [`design_guidelines.md`](design_guidelines.md) and implemented in `src/styles/tokens.css` and `src/app/globals.css`. Style direction: a dark-first, product-style design ("Midnight"): Geist and Geist Mono (self-hosted), one indigo accent, a soft glow and grid texture behind the page, and a light theme as an option. Screens and flows are in [`SCREEN_FLOWS.md`](SCREEN_FLOWS.md).
 
 ---
 
@@ -229,7 +229,7 @@ The actual structure is in `TECHNICAL_PLAN.md` §1.2. The principles apply as fo
 |---|---|---|
 | Static | TypeScript, ESLint (including layer rules) | In CI |
 | Content | `npm run validate:content` (schema, cross-entity rules, MDX compilation, files exist) | In CI |
-| Unit and integration | Vitest (40 tests) | In CI |
+| Unit and integration | Vitest (50 tests) | In CI |
 | Build | `next build` | In CI |
 | Dependency audit | `npm audit --omit=dev --audit-level=high` | In CI |
 | Accessibility (axe), end to end (Playwright), Lighthouse | Planned | Not built |
@@ -256,7 +256,7 @@ The actual structure is in `TECHNICAL_PLAN.md` §1.2. The principles apply as fo
 1. The owner is the sole editor and Git is the content tool.
 2. Contact submissions are emailed and not stored.
 3. English only.
-4. Minimal, editorial direction with default tokens (no brand colors or photo).
+4. Dark-first "Midnight" direction (indigo accent, Geist); no photo.
 5. One project at launch (Grade Checker); two more may be added later.
 6. No custom domain yet; the free `vercel.app` address is used.
 

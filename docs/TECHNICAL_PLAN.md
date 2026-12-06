@@ -1,7 +1,7 @@
 # TECHNICAL_PLAN.md
 
 **Project:** Personal Portfolio (internship and job applications)
-**Status:** v1.1, reviewed 1 Dec 2026. Phases 0 to 3 are built in thin form and the site is live; §6 shows the status of every phase. Deliberate differences from this plan are in [`DECISIONS_AND_CORRECTIONS.md`](DECISIONS_AND_CORRECTIONS.md), which wins on any conflict.
+**Status:** v1.2, reviewed 4 Dec 2026. Phases 0 to 3 are built in thin form and the site is live; §6 shows the status of every phase. Deliberate differences from this plan are in [`DECISIONS_AND_CORRECTIONS.md`](DECISIONS_AND_CORRECTIONS.md), which wins on any conflict.
 **Depends on:** [`REQUIREMENTS.md`](REQUIREMENTS.md)
 **Methodology:** Spec-driven development. This document is the contract; code that diverges from it requires a spec change first.
 
@@ -95,12 +95,12 @@ myportfolio/
 │  │  ├─ api/contact/route.ts  api/health/route.ts  api/_lib/
 │  │  ├─ sitemap.ts  robots.ts  icon.svg  favicon.ico  apple-icon.png
 │  │  ├─ opengraph-image.tsx  twitter-image.tsx
-│  │  └─ fonts/                        Inter (Latin subset), self-hosted
-│  ├─ components/                      ui, layout, sections, forms, mdx
-│  ├─ lib/                             format-date, resume, seo, og-image
+│  │  └─ fonts/                        Geist and Geist Mono (Latin subset), self-hosted
+│  ├─ components/                      ui, layout (header, footer, theme, icons), sections (cards, showcase, glance, frame), forms, mdx
+│  ├─ lib/                             format-date, resume, seo, og-image, glance, tagline, initials
 │  └─ styles/tokens.css                Design tokens
 └─ tests/
-   ├─ unit/                            5 files, 40 tests
+   ├─ unit/                            6 files, 50 tests
    └─ stubs/server-only.ts
 
 Planned, not built: Dockerfile and compose files, Playwright end-to-end tests, Lighthouse CI,
