@@ -11,9 +11,15 @@ import { resumeAvailable } from "@/lib/resume";
 import { getContent } from "@/server/container";
 import "./globals.css";
 
-const inter = localFont({
-  src: "./fonts/InterVariable-latin.woff2",
-  variable: "--font-inter",
+const geist = localFont({
+  src: "./fonts/Geist-latin.woff2",
+  variable: "--font-geist",
+  display: "swap",
+  weight: "100 900",
+});
+const geistMono = localFont({
+  src: "./fonts/GeistMono-latin.woff2",
+  variable: "--font-geist-mono",
   display: "swap",
   weight: "100 900",
 });
@@ -44,14 +50,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const nav: NavItem[] = [
     { href: "/projects", label: "Projects" },
     { href: "/about", label: "About" },
-    ...(showResume ? [{ href: "/resume.pdf", label: "Résumé (PDF)", newTab: true }] : []),
     { href: "/contact", label: "Contact" },
+    ...(showResume ? [{ href: "/resume.pdf", label: "Résumé", newTab: true, button: true }] : []),
   ];
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <body>
         <Script src="/theme-init.js" strategy="beforeInteractive" />
         <SkipLink />
+        <div className="bgfx" aria-hidden="true" />
         <SiteHeader name={profile.name} items={nav} />
         <main id="main">{children}</main>
         <SiteFooter profile={profile} showResume={showResume} />

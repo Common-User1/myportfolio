@@ -3,17 +3,31 @@ import { isoDate } from "../shared/dates";
 
 const httpsUrl = z.url().refine((u) => u.startsWith("https://"), "Links must use https");
 
-export const ProfileSchema = z.strictObject({
-  name: z.string().min(2).max(80),
-  headline: z.string().min(5).max(100),
-  bio: z.string().min(50).max(600),
-  location: z.string().max(80).optional(),
-  availability: z.string().max(100).optional(),
-  email: z.email().max(254),
-  socials: z.array(z.strictObject({ label: z.string().min(2).max(40), url: httpsUrl })).max(10).default([]),
-  /** Required (by the content validator) whenever public/resume.pdf exists. */
-  resumeUpdatedAt: isoDate.optional(),
-});
+export const ProfileSchema = z
+  .strictObject({
+    name: z.string().min(2).max(80),
+    /** Used for the page title and search results. */
+    headline: z.string().min(5).max(100),
+    /** Optional statement for the Home hero; falls back to the headline. */
+    tagline: z.string().min(10).max(90).optional(),
+    /** A phrase inside the tagline to emphasize with the accent gradient. */
+    taglineHighlight: z.string().min(2).max(60).optional(),
+    /** Short paragraph under the hero statement (the long `bio` belongs on About). */
+    intro: z.string().min(40).max(260).optional(),
+    bio: z.string().min(50).max(600),
+    location: z.string().max(80).optional(),
+    /** What you are looking for, for example an internship and when. */
+    availability: z.string().max(100).optional(),
+    email: z.email().max(254),
+    socials: z.array(z.strictObject({ label: z.string().min(2).max(40), url: httpsUrl })).max(10).default([]),
+    /** Required (by the content validator) whenever public/resume.pdf exists. */
+    resumeUpdatedAt: isoDate.optional(),
+  })
+  .superRefine((p, ctx) => {
+    if (p.taglineHighlight && !(p.tagline ?? "").includes(p.taglineHighlight)) {
+      ctx.addIssue({ code: "custom", path: ["taglineHighlight"], message: "Must be a phrase that appears in the tagline" });
+    }
+  });
 export type Profile = z.infer<typeof ProfileSchema>;
 
 export const SkillsSchema = z

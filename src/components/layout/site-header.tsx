@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { initials } from "@/lib/initials";
 import { ThemeToggle } from "./theme-toggle";
 
-export type NavItem = { href: string; label: string; newTab?: boolean };
+export type NavItem = { href: string; label: string; newTab?: boolean; button?: boolean };
 
 /**
  * Header with inline navigation from 768px and a disclosure menu below it.
@@ -42,7 +43,13 @@ export function SiteHeader({ name, items }: { name: string; items: NavItem[] }) 
 
   const link = (item: NavItem, className: string) =>
     item.newTab ? (
-      <a key={item.href} href={item.href} target="_blank" rel="noopener noreferrer" className={className}>
+      <a
+        key={item.href}
+        href={item.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={item.button ? "btn btn-secondary btn-sm" : className}
+      >
         {item.label}
         <span className="sr-only"> (opens in a new tab)</span>
       </a>
@@ -56,29 +63,31 @@ export function SiteHeader({ name, items }: { name: string; items: NavItem[] }) 
     <header className="site-header" ref={headerRef}>
       <div className="page header-bar">
         <Link href="/" className="brand" aria-current={pathname === "/" ? "page" : undefined}>
+          <span className="mark" aria-hidden="true">
+            {initials(name)}
+          </span>
           {name}
         </Link>
-        <nav className="nav" aria-label="Main">
-          {items.map((i) => link(i, "nav-link"))}
+        <div className="flex items-center gap-2">
+          <nav className="nav" aria-label="Main">
+            {items.map((i) => link(i, "nav-link"))}
+          </nav>
           <ThemeToggle />
-        </nav>
-        <button
-          ref={buttonRef}
-          type="button"
-          className="btn btn-secondary menu-button"
-          aria-expanded={open}
-          aria-controls="mobile-menu"
-          onClick={() => setOpenAt(open ? null : pathname)}
-        >
-          Menu
-        </button>
+          <button
+            ref={buttonRef}
+            type="button"
+            className="btn btn-secondary btn-sm menu-button"
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+            onClick={() => setOpenAt(open ? null : pathname)}
+          >
+            Menu
+          </button>
+        </div>
       </div>
       {open && (
         <nav id="mobile-menu" className="mobile-panel" aria-label="Main">
-          {items.map((i) => link(i, "panel-link"))}
-          <div className="page" style={{ paddingBlock: "var(--space-3)" }}>
-            <ThemeToggle />
-          </div>
+          {items.map((i) => link({ ...i, button: false }, "panel-link"))}
         </nav>
       )}
     </header>
