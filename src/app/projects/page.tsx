@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default async function ProjectsPage() {
   const projects = await getContent().getPublishedProjects();
   return (
-    <div className="page section">
+    <div className="page section" style={{ paddingTop: "var(--space-10)" }}>
       <div className="reading stack">
         <h1>Projects</h1>
         <p className="lead">Things I have built, with the problem each one solves and what I used.</p>

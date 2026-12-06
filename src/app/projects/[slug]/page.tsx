@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import { mdxComponents } from "@/components/mdx/mdx-components";
+import { BrowserFrame } from "@/components/sections/browser-frame";
 import { Breadcrumbs } from "@/components/sections/breadcrumbs";
 import { ProjectNav } from "@/components/sections/project-nav";
 import { ButtonLink } from "@/components/ui/button";
@@ -46,7 +46,7 @@ export default async function ProjectPage({ params }: Props) {
   const { project, archived, previous, next } = view;
 
   return (
-    <article className="page section">
+    <article className="page section" style={{ paddingTop: "var(--space-10)" }}>
       <Breadcrumbs items={[{ label: "Projects", href: "/projects" }, { label: project.title }]} />
 
       {archived && (
@@ -61,70 +61,65 @@ export default async function ProjectPage({ params }: Props) {
         </div>
       )}
 
-      <header className="reading stack mt-6">
+      <header className="reading stack mt-8">
         <h1>{project.title}</h1>
         <p className="lead">{project.summary}</p>
-        <dl className="facts">
-          <div>
-            <dt>Role</dt>
-            <dd>{project.role}</dd>
-          </div>
-          <div>
-            <dt>Period</dt>
-            <dd>{formatPeriod(project.period.start, project.period.end)}</dd>
-          </div>
-          <div>
-            <dt>Built with</dt>
-            <dd>
-              <TagList items={project.stack} label="Built with" />
-            </dd>
-          </div>
-        </dl>
-        {project.links && (
-          <div className="flex flex-wrap gap-3 pt-2">
-            {project.links.demo && (
-              <ButtonLink href={project.links.demo} variant="primary" target="_blank" rel="noopener noreferrer">
-                Live demo
-                <span className="sr-only"> (opens in a new tab)</span>
-              </ButtonLink>
-            )}
-            {project.links.repo && (
-              <ButtonLink href={project.links.repo} variant="secondary" target="_blank" rel="noopener noreferrer">
-                View source
-                <span className="sr-only"> (opens in a new tab)</span>
-              </ButtonLink>
-            )}
-          </div>
-        )}
       </header>
 
-      {project.cover && (
-        <figure className="mt-10" style={{ maxWidth: "48rem" }}>
-          <Image
-            src={project.cover.src}
-            alt={project.cover.alt}
-            width={project.cover.width}
-            height={project.cover.height}
-            priority
-            sizes="(min-width: 768px) 48rem, 100vw"
-            style={{ width: "100%", height: "auto", border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)" }}
-          />
-        </figure>
+      <dl className="facts mt-8">
+        <div>
+          <dt>Role</dt>
+          <dd>{project.role}</dd>
+        </div>
+        <div>
+          <dt>Period</dt>
+          <dd>{formatPeriod(project.period.start, project.period.end)}</dd>
+        </div>
+        <div>
+          <dt>Built with</dt>
+          <dd>
+            <TagList items={project.stack} label="Built with" />
+          </dd>
+        </div>
+      </dl>
+
+      {project.links && (
+        <div className="cta">
+          {project.links.demo && (
+            <ButtonLink href={project.links.demo} variant="primary" size="lg" target="_blank" rel="noopener noreferrer">
+              Live demo
+              <span className="sr-only"> (opens in a new tab)</span>
+            </ButtonLink>
+          )}
+          {project.links.repo && (
+            <ButtonLink href={project.links.repo} variant="secondary" size="lg" target="_blank" rel="noopener noreferrer">
+              View source
+              <span className="sr-only"> (opens in a new tab)</span>
+            </ButtonLink>
+          )}
+        </div>
       )}
 
-      <div className="reading prose mt-10">
+      {project.cover && (
+        <div className="mt-12" style={{ maxWidth: "52rem" }}>
+          <BrowserFrame project={project} priority sizes="(min-width: 1024px) 52rem, 100vw" />
+        </div>
+      )}
+
+      <div className="reading prose mt-12">
         <MDXRemote source={project.body} components={mdxComponents} />
       </div>
 
-      <div className="mt-12 stack-lg">
+      <div className="mt-16 stack-lg">
         <ProjectNav previous={previous} next={next} />
-        <p>
-          Interested in working together?{" "}
-          <Link className="link" href="/contact">
-            Send me a message
-          </Link>
-          .
-        </p>
+        <div className="cta-band">
+          <h2>Interested in working together?</h2>
+          <div className="cta">
+            <ButtonLink href="/contact" variant="secondary" size="lg">
+              Send me a message
+            </ButtonLink>
+          </div>
+        </div>
       </div>
     </article>
   );

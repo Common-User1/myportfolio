@@ -10,24 +10,24 @@ export const metadata: Metadata = {
 export default async function ContactPage() {
   const { profile } = await getContent().getProfile();
   return (
-    <div className="page section">
-      <div className="grid gap-10 lg:grid-cols-[7fr_5fr]">
-        <div className="stack-lg">
-          <div className="reading stack">
-            <h1>Contact</h1>
-            {profile.availability && <p className="lead">{profile.availability}</p>}
-            <p>
-              Prefer email? Write to{" "}
-              <a className="link" href={`mailto:${profile.email}`}>
-                {profile.email}
-              </a>
-              .
-            </p>
-          </div>
+    <div className="page section" style={{ paddingTop: "var(--space-10)" }}>
+      <header className="reading stack">
+        <h1>Contact</h1>
+        {profile.availability && <p className="lead">{profile.availability}</p>}
+        <p>
+          Prefer email? Write to{" "}
+          <a className="link" href={`mailto:${profile.email}`}>
+            {profile.email}
+          </a>
+          .
+        </p>
+      </header>
+      <div className="mt-10 grid gap-6 lg:grid-cols-[7fr_5fr] lg:items-start">
+        <div className="panel-card">
           <ContactForm fallbackEmail={profile.email} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY} />
         </div>
         {profile.socials.length > 0 && (
-          <aside className="stack" aria-label="Other ways to reach me">
+          <aside className="panel-card stack" aria-label="Other ways to reach me">
             <h2 style={{ fontSize: "var(--text-h3)" }}>Elsewhere</h2>
             <ul className="stack">
               {profile.socials.map((s) => (
