@@ -2,11 +2,11 @@ import Link from "next/link";
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
 
 type Variant = "primary" | "secondary" | "tertiary";
-type Size = "md" | "lg";
+type Size = "sm" | "md" | "lg";
 
 /** One class builder shared by links and buttons (DRY). At most one primary per screen. */
 export function buttonClass(variant: Variant = "secondary", size: Size = "md", full = false): string {
-  return ["btn", `btn-${variant}`, size === "lg" ? "btn-lg" : "", full ? "btn-full" : ""].filter(Boolean).join(" ");
+  return ["btn", `btn-${variant}`, size === "lg" ? "btn-lg" : size === "sm" ? "btn-sm" : "", full ? "btn-full" : ""].filter(Boolean).join(" ");
 }
 
 type CommonProps = { variant?: Variant; size?: Size; full?: boolean; children: ReactNode };

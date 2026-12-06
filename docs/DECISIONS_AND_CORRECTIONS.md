@@ -1,6 +1,6 @@
 # DECISIONS_AND_CORRECTIONS.md: Decision log
 
-**Last reviewed:** 1 Dec 2026. **Applies to:** every document in this folder and the repository itself.
+**Last reviewed:** 4 Dec 2026. **Applies to:** every document in this folder and the repository itself.
 This file records what was decided, why, where the repository deliberately differs from the original plan, and what is still limited. **Where it disagrees with another document, this file wins.**
 
 ## 1. Decisions
@@ -19,6 +19,10 @@ This file records what was decided, why, where the repository deliberately diffe
 | 30 Nov 2026 | Launch | The site went live on Vercel | Contact form tested end to end. |
 | 30 Nov 2026 | Deps | Ignore automatic major upgrades of TypeScript and `@types/node` | Recorded in `.github/dependabot.yml`. |
 | 1 Dec 2026 | Brand | Add a favicon and a generated share image | `src/app/icon.svg`, `favicon.ico`, `apple-icon.png`, `opengraph-image.tsx`, `twitter-image.tsx`. |
+| 4 Dec 2026 | Design | **Full redesign** to a dark-first product style ("Midnight") with an "at a glance" card from the "Graphite and Mint" mockup | New tokens, Geist and Geist Mono instead of Inter, an indigo accent, new Home, project, About, and Contact layouts. Chosen from three real mockups. |
+| 4 Dec 2026 | Theme | **Dark is the default for everyone**; the toggle switches between dark and light and the system preference is not followed | Only an explicit "light" choice is stored. |
+| 4 Dec 2026 | Content | Hero fields added to `profile.yaml`: `tagline`, `taglineHighlight`, `intro`, and `availability` | The long `bio` stays on About; the hero uses the short `intro`. |
+| 4 Dec 2026 | Layout | The Home showcase adapts to one, two, or three projects, and previews appear only when a project has a cover | No placeholder images or cards. |
 
 ## 2. Lessons recorded
 
@@ -29,6 +33,8 @@ This file records what was decided, why, where the repository deliberately diffe
 | The framework only logs an error when the startup hook throws and keeps serving. | `src/instrumentation-node.ts` exits the process on a bad configuration |
 | Revealed secrets must never appear in screenshots or chats. If one does, replace it. | `API.md` §1.6 |
 | Bot-check tokens are single use, so validate the payload before verifying the token. | `API.md` §3.1 |
+| A hiding rule can lose to a component class with higher specificity (the hero preview stayed visible on phones until it was fixed), and a grid track can be widened by its content unless its items have `min-width: 0`. An automated overflow check at 320, 390, 768, 1024, and 1280 pixels caught both. | `design_guidelines.md` §4.2 and §4.5 |
+| A helper exported from a `"use client"` file cannot be called from a server component (the share image needed `initials`), so shared helpers live in `src/lib`. | `src/lib/initials.ts` |
 
 ## 3. Deliberate differences between the repository and the original plan
 
@@ -36,6 +42,8 @@ This file records what was decided, why, where the repository deliberately diffe
 |---|---|---|
 | CSP with no inline scripts | `script-src` and `style-src` allow `'unsafe-inline'`, plus the Turnstile origin | The framework injects small inline scripts; per-request nonces would force every page to render dynamically. Tighten to hashes later. |
 | Tailwind consumes the tokens | Tailwind is imported and used for layout utilities; component styling uses token-based classes in `globals.css` | Simpler and fully token-pure |
+| Follow the visitor's system theme | Dark for everyone, with a light option | A deliberate brand choice: the site is designed dark-first |
+| Inter | Geist and Geist Mono | Part of the redesign |
 | pnpm | npm with a committed `package-lock.json` | Fewer moving parts |
 | dependency-cruiser | ESLint `no-restricted-imports` per layer | Same enforcement, one tool fewer |
 | Separate use-case files for reads | `content-queries.ts` groups the read-side queries | Same responsibility, fewer files |
@@ -59,6 +67,8 @@ This file records what was decided, why, where the repository deliberately diffe
 | `CI_CD_ROADMAP.md` | Vercel path marked current and the VPS path marked reference; npm in the Dockerfile; phase status |
 | `REQUIREMENTS.md` | Added to the repository (it previously existed only as a separate document) and brought up to date |
 
+**4 Dec 2026 (redesign):** `design_guidelines.md` (new tokens, palette with recomputed contrast, Geist, radii, shadows, header, and a new §3.7 of page-level components), `SCREEN_FLOWS.md` (Home layout and theme control), `REQUIREMENTS.md` (FR-7 and the style direction), `TECHNICAL_PLAN.md` (directory tree and test count).
+
 ## 5. Known limitations and open items
 
 | ID | Limitation | Plan |
@@ -75,6 +85,9 @@ This file records what was decided, why, where the repository deliberately diffe
 | L10 | Four Dependabot pull requests remain open (GitHub Actions v7 and the test and lint tools) | Merge one at a time, checking the site after each |
 | L11 | One project is published; the multi-project layouts are tested with fixtures, not on the live site | Add projects 2 and 3 |
 | L12 | No custom domain | See Q12 above |
+| L13 | Projects 2 and 3 are not on the site yet. The Home bento layout was tested with sample projects, but the previews need real screenshots. | Write the case studies and add screenshots |
+| L14 | The browser checks run during the redesign (axe accessibility scan in both themes, horizontal-overflow check at five widths, and a script for the theme toggle, mobile menu, skip link, and contact form) are not in the repository or CI | Port them to Playwright and add them to CI |
+| L15 | The hero preview and the first project card show the same screenshot on tablet and desktop | Accepted; revisit when each project has more than one screenshot |
 
 ## 6. How changes are made
 

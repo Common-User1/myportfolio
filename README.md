@@ -2,14 +2,14 @@
 
 Live site: **https://michaeljohnfelices.vercel.app**
 
-A fast, accessible, file-based portfolio built with Next.js, TypeScript, and Tailwind. There is no database. The only runtime feature is a contact form that emails the owner and stores nothing.
+A fast, accessible, file-based portfolio built with Next.js, TypeScript, and Tailwind, in a dark-first design (light theme available). There is no database. The only runtime feature is a contact form that emails the owner and stores nothing.
 
 | | |
 |---|---|
 | Hosting | Vercel (free plan); every push to `main` deploys, every pull request gets a preview |
 | Content | MDX and YAML files in `content/`, validated before every deploy |
 | Contact | Resend for email, Cloudflare Turnstile for bot protection |
-| Checks | Content validation, lint (with layer boundaries), type check, 40 tests, build, and a dependency audit |
+| Checks | Content validation, lint (with layer boundaries), type check, 50 tests, build, and a dependency audit |
 | Docs | [`docs/`](docs/README.md): requirements, plan, design, API, and CI/CD |
 
 ## Run it locally
@@ -32,7 +32,7 @@ Local defaults need no configuration: the contact form prints messages to the te
 
 | To change | Edit |
 |---|---|
-| Headline, bio, email, links | `content/data/profile.yaml` |
+| Hero text (`tagline`, `taglineHighlight`, `intro`, `availability`), headline, bio, email, links | `content/data/profile.yaml` |
 | Skills, experience, education | `content/data/skills.yaml`, `experience.yaml`, `education.yaml` (empty sections are hidden) |
 | Résumé | Replace `public/resume.pdf` **and** update `resumeUpdatedAt` in `profile.yaml` |
 | A project | `content/projects/<slug>.mdx` |

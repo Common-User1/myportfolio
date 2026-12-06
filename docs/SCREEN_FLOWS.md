@@ -1,7 +1,7 @@
 # SCREEN_FLOWS.md
 
 **Project:** Personal Portfolio (internship and job applications)
-**Status:** v1.1, reviewed 1 Dec 2026. All screens in §1 are built except the optional guestbook (S11, deferred). Differences from the original text are in "Implementation notes" below.
+**Status:** v1.2, reviewed 4 Dec 2026. All screens in §1 are built except the optional guestbook (S11, deferred), and **the visual design was redone on 4 Dec 2026** (dark-first "Midnight"). Differences from the original text are in "Implementation notes" below, which win on any conflict.
 **Companion documents:** [`REQUIREMENTS.md`](REQUIREMENTS.md), `TECHNICAL_PLAN.md`, `SYSTEM_DESIGN.md`
 **Scope:** every screen the system has, how screens connect, what each screen contains and does, and the multi-step flows (visitor and owner) that cross them.
 
@@ -10,10 +10,11 @@
 | Topic | What was built |
 |---|---|
 | Screens | S0 to S10 are built. S11 (guestbook) is deferred with the database. S9 (archived notice) is built as a notice on the project page. |
+| Home layout | Availability pill, a statement headline with one gradient phrase, a short intro, "See my work" and "Download résumé" buttons, and social links. From 768px a browser-frame preview of the lead project sits beside the text (hidden on phones). Below: an "at a glance" card, "Selected work" in a layout that adapts to one, two, or three projects, "What I work with", and a closing call to action. |
 | Home action | The primary action links straight to the project while exactly one project is published, and to `/projects` otherwise. |
 | One project | Home shows only existing projects (no placeholder cards); the "View all projects" link and the previous/next navigation appear only when there is something to link to. |
 | Navigation | Header and footer as specified; the Résumé item and footer link appear only when `public/resume.pdf` exists. |
-| Theme control | A button reading "Theme: System", "Theme: Light", or "Theme: Dark", announced politely. |
+| Theme control | A 44×44 icon button (sun in dark, moon in light) with the accessible name "Switch to light theme" or "Switch to dark theme", announced politely. **Dark is the default for everyone**; only an explicit light choice is saved. |
 | Route changes | `RouteFocus` moves focus to the new page's H1 and announces the title. |
 | Contact form | Error summary with focus, inline errors, honeypot, Turnstile with a direct-email fallback, preserved values, pending state with `aria-disabled`, and a success panel with focus. |
 | Privacy page | Built with a short, plain statement (no analytics, no cookies, theme stored locally). |
@@ -24,6 +25,8 @@
 ## 0. Design Basis and Conventions
 
 ### 0.1 Design direction check
+
+**Update, 4 Dec 2026:** the direction below was the *first* design. After review the owner chose a full redesign to a dark-first product style ("Midnight"; see `design_guidelines.md`). The history is kept because the reasoning about skimming recruiters still applies.
 
 The UI/UX skill's design-system generator was run for "personal portfolio developer minimal editorial". Its top match was a *Scroll-Triggered Storytelling* page pattern with a *Brutalism* style. **I rejected both as a poor fit:** scroll-driven chapters work against a recruiter who skims for one to two minutes on a phone, and brutalism's raw look conflicts with the approved "minimal, editorial, content-first" direction. A follow-up style search returned *Minimalism & Swiss Style* (grid-based, single accent, high contrast, no decorative shadows, requires 4.5:1 contrast, keyboard support, visible focus, and reduced-motion), which matches the approved direction and is used here. Color and type tokens remain those in the `REQUIREMENTS.md` §11; fonts stay self-hosted (the generator's hosted-font import would conflict with the privacy and performance rules).
 
@@ -130,7 +133,7 @@ Optional (Phase 7, Profiles B/C only):
 | **Header** | Mobile: name on the left, menu button on the right. From 768px: name left, inline nav right. Sticky, with safe-area padding on devices with notches. |
 | **Nav items** | Current screen marked with `aria-current="page"` and a non-color indicator (underline). Résumé item is labelled "Résumé (PDF)" and opens in a new tab; its accessible name says so. |
 | **MobileNav** | Disclosure pattern: a button with `aria-expanded` and `aria-controls`. Opens a full-width panel under the header. Closes on Escape, on link activation, on route change, and on outside tap. Focus returns to the button when closed by Escape. No focus trap, no scroll lock requirement beyond preventing background scroll while open. |
-| **ThemeToggle** | Three states: System (default), Light, Dark. Button shows the current state in its accessible name ("Theme: system. Activate to switch."). Persists in one stored key; an inline script sets the theme before first paint (no flash). |
+| **ThemeToggle** | Two states, dark (default) and light. An icon button whose accessible name says what it will do. Persists in one stored key (only the light choice is stored); an inline script applies it before first paint. |
 | **Footer** | Email as `mailto:` link, social links (accessible names include destination), Résumé link, Privacy link. |
 | **Live region** | One polite status region in the shell for route-change and form announcements. |
 
@@ -483,8 +486,8 @@ flowchart TD
 
 | Step | Behavior |
 |---|---|
-| 1 | First visit: theme follows system preference (no flash) |
-| 2 | Visitor activates ThemeToggle: cycles System → Light → Dark → System |
+| 1 | First visit: dark theme for everyone (no flash) |
+| 2 | Visitor activates ThemeToggle: switches between Dark and Light |
 | 3 | Choice applied immediately; stored under one key; announced politely ("Dark theme") |
 | 4 | Later visits: stored choice applied before first paint |
 
