@@ -54,6 +54,7 @@ function loadRedirects(): RedirectRule[] {
 
 const config: NextConfig = {
   poweredByHeader: false,
+  images: { formats: ["image/avif", "image/webp"] },
   reactStrictMode: true,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

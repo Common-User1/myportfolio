@@ -3,7 +3,7 @@
  *   npm run validate:content
  * Errors fail the build; warnings are printed so placeholders are not forgotten.
  */
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { serialize } from "next-mdx-remote/serialize";
 import { createFsContentRepository } from "../src/server/infrastructure/content/fs-content-repository";
@@ -32,6 +32,13 @@ async function main() {
     if (p.cover && !existsSync(path.join(root, "public", p.cover.src))) {
       errors.push(`content/projects/${p.slug}.mdx: cover file not found at public${p.cover.src}`);
     }
+  }
+
+  // The portrait must exist and should not be huge (Next optimizes it, but the repository keeps the original).
+  if (profile.photo) {
+    const file = path.join(root, "public", profile.photo.src);
+    if (!existsSync(file)) errors.push(`profile.yaml: photo file not found at public${profile.photo.src}`);
+    else if (statSync(file).size > 1_500_000) warnings.push(`public${profile.photo.src} is over 1.5 MB; resize it to about 1600 pixels on the long side`);
   }
 
   // BR-12: a redirect must never shadow a live route.

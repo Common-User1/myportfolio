@@ -32,6 +32,8 @@ export const ProjectFrontmatterSchema = z
         height: z.number().int().positive(),
       })
       .optional(),
+    /** Short facts shown in the card's "Quick look" panel. */
+    highlights: z.array(z.string().min(5).max(120)).min(1).max(5).optional(),
     publishedAt: isoDate.optional(),
   })
   .superRefine((p, ctx) => {
