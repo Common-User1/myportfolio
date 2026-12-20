@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { MoonIcon, SunIcon } from "./icons";
 
-type Theme = "system" | "light" | "dark";
-const NEXT: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
-const LABEL: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
+type Theme = "dark" | "light";
 
 const listeners = new Set<() => void>();
 const subscribe = (cb: () => void) => {
@@ -15,42 +14,43 @@ const subscribe = (cb: () => void) => {
     window.removeEventListener("storage", cb);
   };
 };
+/** Dark is the default for everyone; only an explicit "light" choice is stored. */
 function read(): Theme {
   try {
-    const t = localStorage.getItem("theme");
-    return t === "light" || t === "dark" ? t : "system";
+    return localStorage.getItem("theme") === "light" ? "light" : "dark";
   } catch {
-    return "system";
+    return "dark";
   }
 }
 function write(theme: Theme) {
   try {
-    if (theme === "system") localStorage.removeItem("theme");
-    else localStorage.setItem("theme", theme);
+    if (theme === "dark") localStorage.removeItem("theme");
+    else localStorage.setItem("theme", "light");
   } catch {
     /* storage unavailable: the choice still applies for this page view */
   }
-  if (theme === "system") delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = theme;
+  if (theme === "dark") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = "light";
   listeners.forEach((l) => l());
 }
 
 /** One theme state for the whole site: the stored value, read through an external store. */
 export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, read, () => "system" as Theme);
+  const theme = useSyncExternalStore(subscribe, read, () => "dark" as Theme);
   const [announcement, setAnnouncement] = useState("");
+  const next: Theme = theme === "dark" ? "light" : "dark";
   return (
     <>
       <button
         type="button"
-        className="btn btn-secondary"
+        className="icon-btn"
+        aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
         onClick={() => {
-          const next = NEXT[theme];
           write(next);
-          setAnnouncement(`Theme: ${LABEL[next]}`);
+          setAnnouncement(next === "dark" ? "Dark theme" : "Light theme");
         }}
       >
-        Theme: {LABEL[theme]}
+        {theme === "dark" ? <SunIcon /> : <MoonIcon />}
       </button>
       <span className="sr-only" role="status" aria-live="polite">
         {announcement}

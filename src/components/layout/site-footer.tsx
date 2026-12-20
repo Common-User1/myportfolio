@@ -4,42 +4,41 @@ import type { Profile } from "@/domain/profile/profile.schema";
 /** Same contact method in the same place on every page (WCAG 3.2.6 Consistent Help). */
 export function SiteFooter({ profile, showResume }: { profile: Profile; showResume: boolean }) {
   return (
-    <footer className="section-tight" style={{ borderTop: "1px solid var(--color-border)" }}>
-      <div className="page flex flex-col gap-4 md:flex-row md:justify-between">
+    <footer className="site-footer">
+      <div className="page footer-grid">
         <div className="stack">
+          <p style={{ fontWeight: 600 }}>{profile.name}</p>
           <p>
             <a className="link" href={`mailto:${profile.email}`}>
               {profile.email}
             </a>
           </p>
-          <ul className="flex flex-wrap gap-x-6 gap-y-1" aria-label="Profiles">
-            {profile.socials.map((s) => (
-              <li key={s.url}>
-                <a className="link" href={s.url} target="_blank" rel="noopener noreferrer">
-                  {s.label}
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
-              </li>
-            ))}
-          </ul>
         </div>
-        <ul className="flex flex-wrap gap-x-6 gap-y-1 md:justify-end" aria-label="More">
+        <ul className="footer-links" aria-label="Links">
+          {profile.socials.map((s) => (
+            <li key={s.url}>
+              <a href={s.url} target="_blank" rel="noopener noreferrer">
+                {s.label}
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </li>
+          ))}
           {showResume && (
             <li>
-              <a className="link" href="/resume.pdf" target="_blank" rel="noopener noreferrer">
+              <a href="/resume.pdf" target="_blank" rel="noopener noreferrer">
                 Résumé (PDF)
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
             </li>
           )}
           <li>
-            <Link className="link" href="/privacy">
-              Privacy
-            </Link>
+            <Link href="/privacy">Privacy</Link>
           </li>
         </ul>
       </div>
-      <p className="page muted mt-4 text-sm">© {new Date().getFullYear()} {profile.name}</p>
+      <p className="page muted" style={{ marginTop: "var(--space-6)", fontSize: "var(--text-sm)" }}>
+        © {new Date().getFullYear()} {profile.name}
+      </p>
     </footer>
   );
 }
